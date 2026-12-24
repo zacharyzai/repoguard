@@ -7,12 +7,49 @@ from app.llm.ollama_client import OllamaClient
 from app.main import main
 
 
+def test_repository_review(monkeypatch, tmp_path, capsys):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".git").mkdir()
+    source = "def divide(x):\n    return x / 0\n"
+    (tmp_path / "demo.py").write_text(source)
+    monkeypatch.setattr(sys, "argv", ["main.py", "demo.py"])
+    with (
+        patch("app.main.read_python_file") as direct,
+        patch.object(OllamaClient, "analyze_code", return_value="bug") as ai,
+    ):
+        main()
+        direct.assert_not_called()
+        ai.assert_called_once_with(source, source_name="demo.py")
+    assert "UNVERIFIED" in capsys.readouterr().out
+
+
+def test_denied_review_stops_before_ollama(monkeypatch, tmp_path, capsys):
+    root = tmp_path / "repo"
+    (root / ".git").mkdir(parents=True)
+    monkeypatch.chdir(root)
+    outside = tmp_path / "private.py"
+    outside.write_text("private")
+    (root / "link.py").symlink_to(outside)
+    with (
+        patch("app.main.OllamaClient") as model,
+        patch("app.main.read_python_file") as read,
+    ):
+        for path in ("link.py", "../private.py", str(outside)):
+            monkeypatch.setattr(sys, "argv", ["main.py", path])
+            with pytest.raises(SystemExit, match="1"):
+                main()
+            assert "Error:" in capsys.readouterr().out
+        model.assert_not_called()
+        read.assert_not_called()
+
+
 def test_main_valid_file(monkeypatch, tmp_path):
     """
     Test that the main function processes a valid file correctly.
     """
     # Create a temporary Python file
     test_file = tmp_path / "test_file.py"
+    monkeypatch.chdir(tmp_path)
     test_file.write_text("def test_function(): pass")
 
     # Mock sys.argv to simulate command-line arguments
@@ -49,6 +86,7 @@ def test_main_ollama_error(monkeypatch, tmp_path):
     """
     # Create a temporary Python file
     test_file = tmp_path / "test_file.py"
+    monkeypatch.chdir(tmp_path)
     test_file.write_text("def test_function(): pass")
 
     # Mock sys.argv to simulate command-line arguments

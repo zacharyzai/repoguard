@@ -5,12 +5,17 @@ ask for explicit user confirmation before advancing to the next phase.
 
 ## Teach while building
 
-The developer is preparing for AI engineering interviews. Work in small,
-demonstrable increments. Explain one design choice and its tradeoff in plain
-language. Give the developer a short prediction or coding exercise before
-showing the solution. Continue with requested work unless they want to try first.
-Trace the relevant code path and explain what the checks establish. Close with
-one interview question. Record the developer's own reasoning when they share it.
+Whenever explaining or implementing a feature, use a concrete RepoGuard review
+example in plain language. Start with a developer action and a specific bug
+(for example, division by zero in examples/buggy_code.py). Follow the input
+through the feature to the result the developer sees. Explain how the feature
+helps find, understand or verify the bug, including indirect contributions.
+Describe who chooses each step, what data passes between tools and the model,
+and what evidence supports the result. Clearly distinguish working behavior
+from planned integration. Define technical terms when introducing them.
+
+Focus on the overall process. Explain design tradeoffs and what the checks
+establish through the example. Skip interview questions and exercises.
 
 ## Engineering boundaries
 
@@ -32,4 +37,4 @@ git diff --check
 ```
 
 After each milestone update ROADMAP.md with the decision, evidence, limitations,
-open questions and next exercise. Record live results separately from mocks.
+open questions and next implementation step. Record live results separately from mocks.

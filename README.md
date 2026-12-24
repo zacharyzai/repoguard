@@ -1,6 +1,6 @@
 # RepoGuard AI
 
-RepoGuard is a local-first AI code review assistant. Phase 1 reviews one Python
+RepoGuard is a local-first AI code review assistant. The CLI reviews one Python
 file with a local Ollama model and clearly labels the model's findings as
 unverified.
 
@@ -21,9 +21,33 @@ ollama pull qwen2.5-coder:7b
 python -m app.main examples/buggy_code.py
 ```
 
+Inside a Git working tree, the review command uses its nearest enclosing
+repository as the MCP root. Run from that root with a repository-relative path.
+Access errors stop the review before Ollama receives source. To review another
+repository, run the installed `repoguard` command from that repository.
+Outside a repository, the CLI looks for a Git root above the supplied file
+and uses direct reading for standalone files.
+
 Configuration is available through `REPOGUARD_MODEL`, `OLLAMA_HOST`,
 `REPOGUARD_OLLAMA_TIMEOUT`, and `REPOGUARD_MAX_FILE_SIZE` environment variables.
 Keep `OLLAMA_HOST` on loopback and select a local model to keep source on your machine.
+
+## Inspect a repository through MCP
+
+Run from the installed RepoGuard project on macOS or Linux. Refresh an existing
+installation with `pip install -e '.[dev]'` to install the MCP SDK.
+
+```bash
+python -m app.mcp.client .
+python -m app.mcp.client . examples/buggy_code.py
+```
+
+The client starts a local stdio server and prints paths or raw source.
+For an external client use the absolute virtual environment Python executable
+with arguments `-I -B -m app.mcp.server /absolute/repository/root`.
+Choose a root you are willing to share with that client. Visible Python files
+include untracked and Git-ignored files. Hidden paths, symlinks, nested Git
+repositories, venv and __pycache__ directories are excluded.
 
 ## Tests
 

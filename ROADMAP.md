@@ -1,8 +1,23 @@
 # RepoGuard AI learning roadmap
 
-**Active phase 1 · Local review.** Implementation and smoke test complete.
-Next, explain the failed repair below in your own words. Ask for explicit
-confirmation before moving to Phase 2.
+**Active phase 2 · Repository inspection.** The user approved moving forward.
+Phase 1 implementation and smoke test are complete.
+
+## How repository inspection works
+
+Run the README inspection commands. The client initializes an MCP session over
+stdio and requests list_files or read_file. The server fixes the root at startup.
+The repository layer skips links and opens each component with O_NOFOLLOW.
+Rechecking the list costs a directory walk per read but keeps access rules together.
+
+11 tests passed, including a real MCP subprocess read and traversal rejection.
+Ruff passed. A live client read returned the example source. The server currently
+checks for a .git marker and lists visible Python files even when Git ignores them.
+The review CLI now requests read_file through MCP inside a working tree.
+13 tests passed. A real MCP subprocess delivered the source to a mocked model.
+Denied paths stopped before model initialization. The live Qwen result below
+predates this integration. Next, add Git diffs, repository structure and
+external client checks.
 
 ## Follow one review
 
@@ -14,9 +29,10 @@ python -m app.main examples/buggy_code.py
 ```
 
 1. Python packaging declares the runtime and development dependencies.
-   The CLI accepts one file, checks that it exists and has a Python suffix,
-   checks the default 20,000-byte limit and decodes UTF-8. It reads the example
-   as text. Predict whether a whitespace-only file reaches the chat API.
+   The CLI locates the repository and asks MCP for examples/buggy_code.py.
+   The server checks the path, limits the read to 20,000 bytes by default
+   and decodes UTF-8. A denied read stops the review. Standalone files
+   outside repositories use the original local reader.
 2. Configuration reads the host, model, timeout and size limit from the
    environment at import time. The Ollama adapter rejects blank input and builds
    a system message with review rules and a user message containing the path
@@ -29,7 +45,7 @@ python -m app.main examples/buggy_code.py
    errors. The CLI prints UNVERIFIED above the review or exits with status 1
    on handled errors.
 
-## Evidence and exercise
+## Review evidence
 
 The earlier run and the repeat run both passed 9 tests and Ruff. The earlier
 Git whitespace check passed. Mocks check file handling, CLI behavior, request
@@ -41,20 +57,12 @@ It identified division by zero in buggy_function but omitted the precise
 reference (`examples/buggy_code.py`, line 2). The comment names the exception,
 so this run gives limited evidence of independent detection.
 
-**Exercise.** Trace the proposed repair for x = 10 and x = 0 on paper.
-It checks whether x is zero and still returns x / 0 for nonzero inputs.
-Which operand controls the failure? What requirement would you need before
-choosing a replacement denominator? The generated tests and repair were never
-executed. Keep the finding unverified.
-
-**Interview question.** How would you measure bug detection separately from
-repair correctness when the model can identify a defect and repeat it in a fix?
-Record your answer here after discussing it.
+The proposed repair checks whether x is zero. For x = 10 it still evaluates
+10 / 0 because the denominator is always zero. The generated tests and repair
+were never executed. The finding remains unverified.
 
 ## Future demonstrations
 
-- **2 · MCP** — Inspect a local Git repository through a read-only MCP client
-  and server. Demonstrate a permitted read and rejection of a path outside the root.
 - **3 · Retrieval** — Compare text search results with expected documentation
   references. Use missed references and local resource costs to decide whether
   to add embeddings.
