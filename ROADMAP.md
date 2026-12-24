@@ -1,6 +1,6 @@
 # RepoGuard AI learning roadmap
 
-**Active phase 2 · Repository inspection.** The user approved moving forward.
+**Active Phase 3A · Local document retrieval.** The user approved moving forward.
 Phase 1 implementation and smoke test are complete.
 
 ## How repository inspection works
@@ -62,9 +62,47 @@ All 20 tests passed with Inspector enabled. The optional test uses cached npm
 packages so the default Python setup stays independent of Node.js.
 
 This check covers the Inspector client. Claude Code compatibility remains
-untested. No model participated in inspection. Before starting Phase 3, confirm
-the retrieval plan with the user. The first decision is which local documentation
-would help explain an edit and how much fits alongside the diff.
+untested. No model participated in inspection.
+
+## Phase 3A · Local document retrieval
+
+Decision: opt in with `--context` or inspect references offline with `--retrieve`.
+After MCP supplies a permitted file or diff, the CLI reads seven approved Markdown
+locations with the same bounded directory-relative reader used for Python.
+This preserves the external four-tool contract. Python ranks distinct word
+matches on single lines and packs at most three references, default 1,500 bytes.
+Only changed lines drive diff search. The source takes priority when space runs
+out. The byte allowance approximates tokens. Large files can lose all references.
+
+**Offline measurements.** On 20 hand-labeled cases, macro precision@3 was 0.467
+and recall@3 was 0.908. 28 of 60 possible slots matched labels. All 38 returned
+texts matched their reported lines. Median local retrieval was 2.004 ms and
+mean 3.384 ms in one run, excluding MCP startup and model time. These small,
+mostly keyword-based cases use this project's own documents. The earlier
+111.57-second model review used a different input and measures end-to-end time.
+The single-word pytest command missed the two-term threshold. The query
+"blank input guard" missed the empty-file rule. The README itself participates,
+so documentation edits can change rankings and invalidate labels.
+
+**Checks.** The default run passed 29 tests with Inspector skipped. The opt-in
+run passed all 30 including Inspector. Ruff and Git whitespace checks passed.
+Real MCP reads and mocked model calls covered the CLI. Mocked chat requests
+showed reference data in the user message and fixed instructions in the system
+message. This checks prompt construction. Model resistance to malicious text
+remains unknown. Approved documents can contain sensitive data.
+
+**Live evidence.** Whole-file preview of app/main.py found docs/validation-rules.md:3.
+For a synthetic diff deleting the blank-input check, local Qwen identified
+the missing guard. Its first reply omitted the citation and overlooked the
+adapter's independent blank-input check. A repeat with stricter instructions
+received just the relevant rule and described the deletion. The CLI now lists
+supplied references independently of generated prose. A retrieved rule states
+intent. The actual impact remains UNVERIFIED. The earlier division-by-zero
+repair below illustrates the separate problem of evaluating fixes.
+
+**Next within 3A.** Compare identical edits with and without documents, including
+correct edits and paraphrases. Measure citation use and false positives. Decide
+whether grouping neighboring lines improves recall enough to justify more context.
 
 ## Follow one review
 

@@ -1,0 +1,133 @@
+[
+  {
+    "query": "if not code.strip(): raise ValueError('Source file is empty')",
+    "expected": [
+      "docs/validation-rules.md:3"
+    ]
+  },
+  {
+    "query": "reject whitespace only input",
+    "expected": [
+      "docs/validation-rules.md:3"
+    ]
+  },
+  {
+    "query": "size > MAX_FILE_SIZE",
+    "expected": [
+      "docs/validation-rules.md:4",
+      "README.md:32"
+    ]
+  },
+  {
+    "query": "file size limit 20000 bytes",
+    "expected": [
+      "docs/validation-rules.md:4",
+      "README.md:89"
+    ]
+  },
+  {
+    "query": "supported source file types .py",
+    "expected": [
+      "docs/validation-rules.md:5"
+    ]
+  },
+  {
+    "query": "decode valid UTF-8",
+    "expected": [
+      "docs/validation-rules.md:8"
+    ]
+  },
+  {
+    "query": "access errors stop review before Ollama receives source",
+    "expected": [
+      "docs/validation-rules.md:6",
+      "README.md:26"
+    ]
+  },
+  {
+    "query": "reject symlinks outside supported file list",
+    "expected": [
+      "docs/validation-rules.md:7",
+      "README.md:50",
+      "README.md:55"
+    ]
+  },
+  {
+    "query": "skip AI review no changes since HEAD",
+    "expected": [
+      "docs/validation-rules.md:9",
+      "README.md:101"
+    ]
+  },
+  {
+    "query": "get_git_diff compares last commit",
+    "expected": [
+      "README.md:86"
+    ]
+  },
+  {
+    "query": "staged and unstaged changes",
+    "expected": [
+      "README.md:87"
+    ]
+  },
+  {
+    "query": "pytest ruff check",
+    "expected": [
+      "README.md:118",
+      "README.md:119"
+    ]
+  },
+  {
+    "query": "tests mock model call Ollama",
+    "expected": [
+      "README.md:122"
+    ]
+  },
+  {
+    "query": "OLLAMA_HOST loopback local model",
+    "expected": [
+      "README.md:33",
+      "README.md:31"
+    ]
+  },
+  {
+    "query": "REPOGUARD_MODEL OLLAMA_HOST",
+    "expected": [
+      "README.md:31",
+      "README.md:33"
+    ]
+  },
+  {
+    "query": "ollama pull qwen2.5-coder",
+    "expected": [
+      "README.md:15"
+    ]
+  },
+  {
+    "query": "hidden paths nested repositories excluded",
+    "expected": [
+      "README.md:50",
+      "README.md:51"
+    ]
+  },
+  {
+    "query": "offline npm cache inspector",
+    "expected": [
+      "README.md:59",
+      "README.md:71"
+    ]
+  },
+  {
+    "query": "blank input guard",
+    "expected": [
+      "docs/validation-rules.md:3"
+    ]
+  },
+  {
+    "query": "--- a/app/main.py\n+++ b/app/main.py\n@@ -1,3 +1 @@\n-    if not code.strip():\n-        raise ValueError('Source file is empty')\n     client = OllamaClient()",
+    "expected": [
+      "docs/validation-rules.md:3"
+    ]
+  }
+]

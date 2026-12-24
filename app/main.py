@@ -2,15 +2,19 @@
 
 import argparse
 import asyncio
+import json
 import sys
 from pathlib import Path
 
 from app.config import MAX_FILE_SIZE
 from app.llm.ollama_client import OllamaClient
 from app.mcp.client import inspect_repository
+from app.rag.context_builder import build_context, fit_context
+from app.rag.document_loader import load_documents
+from app.rag.retriever import retrieve, review_query
 
 
-def review_source(path: Path, *, diff: bool = False) -> str:
+def repository_root(path: Path) -> Path | None:
     """Keep the original path components so MCP can reject links and traversal."""
     absolute = path.absolute()
     cwd = Path.cwd()
@@ -18,11 +22,18 @@ def review_source(path: Path, *, diff: bool = False) -> str:
         if (root / ".git").exists():
             if not absolute.is_relative_to(root):
                 raise ValueError("File outside the current repository")
-            relative = absolute.relative_to(root).as_posix()
-            try:
-                return asyncio.run(inspect_repository(root, relative, diff=diff))
-            except (OSError, ExceptionGroup) as error:
-                raise RuntimeError("MCP repository read failed") from error
+            return root
+    return None
+
+
+def review_source(path: Path, *, diff: bool = False) -> str:
+    root = repository_root(path)
+    if root:
+        relative = path.absolute().relative_to(root).as_posix()
+        try:
+            return asyncio.run(inspect_repository(root, relative, diff=diff))
+        except (OSError, ExceptionGroup) as error:
+            raise RuntimeError("MCP repository read failed") from error
     if diff:
         raise ValueError("--diff requires a Git repository")
     return read_python_file(path)
@@ -56,6 +67,9 @@ def main() -> None:
     """Analyze one Python file with the configured local Ollama model."""
     parser = argparse.ArgumentParser(description=main.__doc__)
     parser.add_argument("--diff", action="store_true", help="Review changes since HEAD")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--context", action="store_true", help="Include local references")
+    mode.add_argument("--retrieve", action="store_true", help="Preview references")
     parser.add_argument("file_path", type=Path)
     args = parser.parse_args()
     file_path = args.file_path
@@ -69,14 +83,30 @@ def main() -> None:
             return
         if not code.strip():
             raise ValueError("Source file is empty")
+        options = {}
+        if args.context or args.retrieve:
+            root = repository_root(file_path)
+            if root is None:
+                raise ValueError("Document retrieval requires a Git repository")
+            query = review_query(code, diff=args.diff)
+            candidates = build_context(retrieve(query, load_documents(root)))
+            context = fit_context(code, str(file_path), candidates)
+            if args.retrieve:
+                print(context or "No matching references within budget.")
+                return
+            options["context"] = context
         client = OllamaClient()
         if args.diff:
-            findings = client.analyze_diff(code, source_name=str(file_path))
+            findings = client.analyze_diff(code, source_name=str(file_path), **options)
             print("AI Change Review Findings:")
         else:
-            findings = client.analyze_code(code, source_name=str(file_path))
+            findings = client.analyze_code(code, source_name=str(file_path), **options)
             print("AI Code Review Findings:")
         print("Status: UNVERIFIED (AI-generated; no tests or analysis were run)")
+        if args.context:
+            records = options["context"].splitlines()
+            refs = [json.loads(line)["source"] for line in records]
+            print("References supplied:", ", ".join(refs) or "none")
         print(findings)
     except (ValueError, RuntimeError) as error:
         print(f"Error: {error}")

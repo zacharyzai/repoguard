@@ -126,3 +126,65 @@ Tests mock the model call, so they do not require Ollama to be running.
 Follow a request through the CLI and inspect the live review evidence in the
 [learning roadmap](ROADMAP.md). Coding agents share the
 [project instructions](AGENTS.md).
+
+## Phase 3A · Local document retrieval
+
+Suppose you remove the blank-input check from `app/main.py`. A review of the
+edit alone may miss the project's requirement to stop early. With the installed
+environment active, preview candidate references first. Ollama can be off.
+
+```sh
+python -m app.main --retrieve app/main.py
+python -m app.main --retrieve --diff app/main.py
+```
+
+Look for `docs/validation-rules.md:3` and its text. A clean diff skips retrieval.
+For an actual review with local Qwen running, use the following commands.
+
+```sh
+python -m app.main --context app/main.py
+python -m app.main --context --diff app/main.py
+```
+
+The review CLI requests source or a diff over MCP. After validation, the local
+Python loader reads a fixed set of working-tree documents under that same Git
+root. The four MCP tools still expose only Python files. Standalone files
+support the original review without retrieval.
+
+The approved paths are README.md, CONTRIBUTING.md and the following files in
+`docs/`: validation-rules.md, requirements.md, architecture.md, testing.md and
+coding-guidelines.md. Only use these paths for material you intend to share.
+Untracked or ignored content at these exact paths is eligible. Check for secrets
+before opting in. Missing, linked, nested-repository, invalid UTF-8, NUL-containing,
+unreadable or oversized documents are skipped. Each read allows 32 KiB plus an
+overflow check. The entire scan allows 128 KiB including overflow checks.
+
+Search splits identifiers into lowercase words and numbers. It uses the full
+source or added and removed lines, so a deleted guard can still match.
+Each nonempty line except headings and fence markers needs two distinct matching
+terms after common words are dropped. More matches win, then fewer distinct
+words, then path and line. Up to three distinct passages are eligible.
+Synonyms, wrapped paragraphs and common code terms can cause misses or noise.
+
+`REPOGUARD_DOC_CONTEXT_BYTES` defaults to 1,500 bytes of serialized records.
+Set it to 0 to suppress references. Large inputs can lose references to preserve
+the source and leave room for the reply. The 8,192-token window uses a conservative
+byte estimate, so very large source alone may still overflow. With no usable
+references the review proceeds using source alone. Existing commands keep
+retrieval off by default.
+
+Python prints the supplied paths and line numbers. The model is asked to cite
+them for claims about project rules. Treat references as evidence of intent.
+Malicious instructions in documents may still mislead the model. The CLI keeps
+the review UNVERIFIED and never runs a proposed fix.
+
+### Measure retrieval offline
+
+From the installed project root, run `python -B -m evaluations.evaluate_retrieval`.
+The 20 labeled examples in `evaluations/retrieval_cases.json` reference physical
+lines in the working documents. Recheck labels after edits. Precision@3 counts
+correct passages divided by three per query, including empty slots. Recall@3
+counts the fraction of expected passages found. Both are averaged across queries.
+The script also compares each returned line with its on-disk text and times
+query preparation, loading and ranking. These measurements exclude MCP startup,
+prompt packing and inference.

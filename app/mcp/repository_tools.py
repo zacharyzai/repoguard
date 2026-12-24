@@ -1,12 +1,12 @@
 """Read Python files from a fixed local Git working tree on macOS/Linux."""
 
 import os
-import stat
 import subprocess
 from difflib import unified_diff
 from pathlib import Path
 
 from app.config import MAX_FILE_SIZE
+from app.repository_io import read_bytes
 
 
 class Repository:
@@ -50,22 +50,7 @@ class Repository:
         """Read a listed UTF-8 source file without following symlinks."""
         if path not in self.list_files():
             raise ValueError("Path is outside the supported file list")
-        # Anchor each lookup to an open directory, even if a path changes.
-        parts = Path(path).parts
-        flags = os.O_RDONLY | os.O_NOFOLLOW
-        directory = os.open(self.root, flags | os.O_DIRECTORY)
-        try:
-            for part in parts[:-1]:
-                child = os.open(part, flags | os.O_DIRECTORY, dir_fd=directory)
-                os.close(directory)
-                directory = child
-            fd = os.open(parts[-1], flags | os.O_NONBLOCK, dir_fd=directory)
-        finally:
-            os.close(directory)
-        with os.fdopen(fd, "rb") as stream:
-            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
-                raise ValueError("Expected a regular file")
-            data = stream.read(MAX_FILE_SIZE + 1)
+        data = read_bytes(self.root, path, MAX_FILE_SIZE)
         if len(data) > MAX_FILE_SIZE:
             raise ValueError("File too large")
         return data.decode("utf-8")
