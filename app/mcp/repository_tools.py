@@ -33,6 +33,19 @@ class Repository:
                     files.append(path.relative_to(self.root).as_posix())
         return sorted(files)
 
+    def get_repository_structure(self) -> str:
+        """Group listed Python files by folder without reading source."""
+        lines = []
+        previous: list[str] = []
+        for path in self.list_files():
+            *folders, filename = path.split("/")
+            for depth, folder in enumerate(folders):
+                if folders[:depth + 1] != previous[:depth + 1]:
+                    lines.append("  " * depth + folder + "/")
+            lines.append("  " * len(folders) + filename)
+            previous = folders
+        return "\n".join(lines) or "No supported Python files."
+
     def read_file(self, path: str) -> str:
         """Read a listed UTF-8 source file without following symlinks."""
         if path not in self.list_files():

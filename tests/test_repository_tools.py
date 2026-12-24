@@ -19,6 +19,7 @@ def test_repository_boundary(tmp_path: Path, monkeypatch):
     (root / "linked").symlink_to(tmp_path)
     repo = Repository(root)
     assert repo.list_files() == ["src/demo.py"]
+    assert repo.get_repository_structure() == "src/\n  demo.py"
     for path in ("../outside.py", str(outside), "link.py", "linked/outside.py"):
         with pytest.raises(ValueError, match="supported file list"):
             repo.read_file(path)
@@ -28,6 +29,20 @@ def test_repository_boundary(tmp_path: Path, monkeypatch):
     source.write_bytes(b"\xff")
     with pytest.raises(UnicodeDecodeError):
         repo.read_file("src/demo.py")
+
+
+def test_structure(tmp_path: Path):
+    (tmp_path / ".git").mkdir()
+    repo = Repository(tmp_path)
+    assert repo.get_repository_structure() == "No supported Python files."
+    for name in ("app/a.py", "app/lib/b.py", "app/lib/c.py", "tests/lib/t.py",
+                 "demo.py", ".hidden.py", "venv/a.py", "README.md"):
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.touch()
+    assert asyncio.run(inspect_repository(tmp_path, structure=True)) == (
+        "app/\n  a.py\n  lib/\n    b.py\n    c.py\ndemo.py\ntests/\n  lib/\n    t.py"
+    )
 
 
 def test_mcp_round_trip(tmp_path: Path):

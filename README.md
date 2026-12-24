@@ -39,6 +39,7 @@ installation with `pip install -e '.[dev]'` to install the MCP SDK.
 
 ```bash
 python -m app.mcp.client .
+python -m app.mcp.client --structure .
 python -m app.mcp.client . examples/buggy_code.py
 ```
 
@@ -89,6 +90,11 @@ introduces it. Check the direction of the change when reading the UNVERIFIED
 review. Code outside the displayed context may affect the result.
 
 Omit `--diff` to review the whole file, including standalone Python files.
+
+Use `--structure` to group Python paths by folder. If an edit to
+`app/main.py` lets empty files reach Qwen, look under `tests/` for
+`test_main.py`. The tree shows where to look. Use the read command with
+`tests/test_main.py` to see which cases it actually covers.
 
 ## Tests
 

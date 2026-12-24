@@ -44,10 +44,15 @@ sent a synthetic change from x / 2 to x / 0 to local Qwen. It identified the
 new division by zero but suggested rejecting zero numerators in the repair,
 which would break valid input for x / 2. The repair was never run.
 
-Next, add repository structure inspection. Decide which directory information
-helps explain where the changed function and its tests live.
+## Phase 2 · Repository structure
 
-Repository structure and external client checks follow within Phase 2.
+`python -m app.mcp.client --structure .` calls `get_repository_structure`.
+Grouping the sorted list_files paths reuses the existing exclusions and omits
+empty folders. Only paths are displayed. A live MCP run showed app/main.py
+and tests/test_main.py. All 19 tests passed, including nested folders and links.
+The tree suggests possible tests by name. Qwen still receives only the chosen
+source or diff. Next, check tool discovery and calls from an external MCP client
+and decide how much context a review should include.
 
 ## Follow one review
 

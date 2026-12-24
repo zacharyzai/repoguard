@@ -14,6 +14,7 @@ def main() -> None:
     repo = Repository(parser.parse_args().root)
     server = FastMCP("RepoGuard")
     server.tool()(repo.list_files)
+    server.tool()(repo.get_repository_structure)
     server.tool()(repo.read_file)
     server.tool()(repo.get_git_diff)
     server.run(transport="stdio")

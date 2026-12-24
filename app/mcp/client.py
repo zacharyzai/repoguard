@@ -11,8 +11,10 @@ from mcp.types import TextContent
 
 
 async def inspect_repository(
-    root: Path, path: str | None = None, *, diff: bool = False
+    root: Path, path: str | None = None, *, diff: bool = False, structure: bool = False
 ) -> str:
+    if structure and (diff or path is not None):
+        raise ValueError("--structure takes only a repository root")
     if diff and path is None:
         raise ValueError("--diff requires a Python file path")
     server = StdioServerParameters(
@@ -21,7 +23,8 @@ async def inspect_repository(
     async with stdio_client(server) as streams, ClientSession(*streams) as session:
         await session.initialize()
         if path is None:
-            result = await session.call_tool("list_files", {})
+            tool = "get_repository_structure" if structure else "list_files"
+            result = await session.call_tool(tool, {})
         else:
             tool = "get_git_diff" if diff else "read_file"
             result = await session.call_tool(tool, {"path": path})
@@ -37,9 +40,14 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("path", nargs="?")
     parser.add_argument("--diff", action="store_true", help="Compare with HEAD")
+    parser.add_argument("--structure", action="store_true", help="Show Python tree")
     args = parser.parse_args()
     try:
-        output = asyncio.run(inspect_repository(args.root, args.path, diff=args.diff))
+        output = asyncio.run(
+            inspect_repository(
+                args.root, args.path, diff=args.diff, structure=args.structure
+            )
+        )
         if args.diff:
             print(output or "No changes since HEAD.", end="" if output else "\n")
         else:
