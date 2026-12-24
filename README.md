@@ -54,6 +54,22 @@ To see the access check in action from the RepoGuard root, run
 `python -m app.main .gitignore`. The server rejects this non-Python file
 with "Path is outside the supported file list" before the model starts.
 
+### Check compatibility with an external MCP client
+
+MCP Inspector is an independent client. With Node.js and npm installed, cache
+the optional CLI once while online, then run the check from the project root.
+
+```sh
+npx --yes @modelcontextprotocol/inspector@2.13.0 --cli --version
+REPOGUARD_TEST_INSPECTOR=1 .venv/bin/python -B -m pytest -q tests/test_external_mcp.py
+```
+
+Expect one passing test. Inspector starts RepoGuard in a temporary Git project,
+discovers all four tools, lists and reads divide.py, and checks that the diff
+shows division by 2 changing to division by 0. It also tries to read an existing
+file outside the project and checks that the server refuses. The check runs
+offline using the npm cache. The default test suite skips this optional check.
+
 ## See what changed since your last commit
 
 With Git 2.45+ installed, run this from the project root. Ollama can be off.

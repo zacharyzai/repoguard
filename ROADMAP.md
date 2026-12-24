@@ -51,8 +51,20 @@ Grouping the sorted list_files paths reuses the existing exclusions and omits
 empty folders. Only paths are displayed. A live MCP run showed app/main.py
 and tests/test_main.py. All 19 tests passed, including nested folders and links.
 The tree suggests possible tests by name. Qwen still receives only the chosen
-source or diff. Next, check tool discovery and calls from an external MCP client
-and decide how much context a review should include.
+source or diff.
+
+## Phase 2 · External MCP client
+
+MCP Inspector 2.13.0 discovered and called all four tools over standard input
+and output. In a temporary Git project it saw the change from x / 2 to x / 0
+and received an error when requesting a real file outside the selected root.
+All 20 tests passed with Inspector enabled. The optional test uses cached npm
+packages so the default Python setup stays independent of Node.js.
+
+This check covers the Inspector client. Claude Code compatibility remains
+untested. No model participated in inspection. Before starting Phase 3, confirm
+the retrieval plan with the user. The first decision is which local documentation
+would help explain an edit and how much fits alongside the diff.
 
 ## Follow one review
 
