@@ -15,6 +15,7 @@ def main() -> None:
     server = FastMCP("RepoGuard")
     server.tool()(repo.list_files)
     server.tool()(repo.read_file)
+    server.tool()(repo.get_git_diff)
     server.run(transport="stdio")
 
 

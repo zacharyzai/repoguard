@@ -53,6 +53,25 @@ To see the access check in action from the RepoGuard root, run
 `python -m app.main .gitignore`. The server rejects this non-Python file
 with "Path is outside the supported file list" before the model starts.
 
+## See what changed since your last commit
+
+With Git 2.45+ installed, run this from the project root. Ollama can be off.
+
+```sh
+python -m app.mcp.client --diff . examples/buggy_code.py
+```
+
+An unchanged file prints `No changes since HEAD.`. Change `x / 0` to `x / 2`
+in your editor and save. Run the command again. The minus line shows the
+committed calculation and the plus line shows your edit. The numbers between
+`@@` marks locate the displayed block in the old and new file.
+
+The MCP tool `get_git_diff` compares the last commit with the saved file,
+including staged and unstaged changes together. It requires a Python file
+present in both versions. Each version and the resulting diff must fit the
+file size limit (20,000 bytes by default). This inspection prints the changes
+locally. The review command still sends the whole file to Qwen.
+
 ## Tests
 
 ```bash

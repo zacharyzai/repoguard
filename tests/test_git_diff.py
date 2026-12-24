@@ -1,0 +1,46 @@
+import asyncio
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from app.mcp.client import inspect_repository
+from app.mcp.repository_tools import Repository
+
+
+def test_git_diff(tmp_path: Path, monkeypatch):
+    def git(*args: str):
+        subprocess.run(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+             "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args],
+            cwd=tmp_path, check=True,
+        )
+
+    git("init", "-q")
+    repo = Repository(tmp_path)
+    source = tmp_path / "demo.py"
+    source.write_text("def divide(x):\n    return x / 2\n")
+    with pytest.raises(ValueError, match="commit"):
+        repo.get_git_diff("demo.py")
+    git("add", "demo.py")
+    git("commit", "-qm", "baseline")
+    assert repo.get_git_diff("demo.py") == ""
+    source.write_text("def divide(x):\n    return x / 3\n")
+    git("add", "demo.py")
+    assert "+    return x / 3" in repo.get_git_diff("demo.py")
+    source.write_text("def divide(x):\n    return x / 0\n")
+    diff = asyncio.run(inspect_repository(tmp_path, "demo.py", diff=True))
+    assert "--- a/demo.py\n+++ b/demo.py\n@@ -1,2 +1,2 @@" in diff
+    assert "-    return x / 2\n+    return x / 0" in diff
+    assert "x / 3" not in diff
+    with pytest.raises(ValueError, match="supported file list"):
+        repo.get_git_diff("../demo.py")
+    (tmp_path / "new.py").write_text("pass")
+    with pytest.raises(ValueError, match="tracked"):
+        repo.get_git_diff("new.py")
+    monkeypatch.setattr("app.mcp.repository_tools.MAX_FILE_SIZE", 5)
+    with pytest.raises(ValueError, match="too large"):
+        repo.get_git_diff("demo.py")
+    source.write_text("pass")
+    with pytest.raises(ValueError, match="Committed file too large"):
+        repo.get_git_diff("demo.py")

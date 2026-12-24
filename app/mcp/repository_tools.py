@@ -2,6 +2,8 @@
 
 import os
 import stat
+import subprocess
+from difflib import unified_diff
 from pathlib import Path
 
 from app.config import MAX_FILE_SIZE
@@ -54,3 +56,52 @@ class Repository:
         if len(data) > MAX_FILE_SIZE:
             raise ValueError("File too large")
         return data.decode("utf-8")
+
+    def get_git_diff(self, path: str) -> str:
+        """Compare a supported working file with HEAD, including staged edits."""
+        current = self.read_file(path)
+        # Read the raw Git object, avoiding repository diff drivers and filters.
+        command = [
+            "git", "--no-replace-objects", "--no-lazy-fetch",
+            "--git-dir=.git", "cat-file",
+        ]
+        options = {
+            "cwd": self.root,
+            "env": {
+                "PATH": os.defpath,
+                "GIT_CONFIG_NOSYSTEM": "1",
+                "GIT_CONFIG_GLOBAL": os.devnull,
+                "GIT_TERMINAL_PROMPT": "0",
+            },
+            "stderr": subprocess.DEVNULL,
+            "timeout": 10,
+        }
+        try:
+            # Pin the object ID so a concurrent commit cannot change the sized blob.
+            metadata = subprocess.check_output(
+                [*command, "--batch-check", "-z"],
+                input=f"HEAD:{path}\0".encode(),
+                **options,
+            ).split()
+            if len(metadata) != 3 or metadata[1] != b"blob":
+                raise ValueError("Expected a commit and a file tracked at HEAD")
+            object_id, _, size = metadata
+            if int(size) > MAX_FILE_SIZE:
+                raise ValueError("Committed file too large")
+            original = subprocess.check_output(
+                [*command, "blob", object_id.decode("ascii")], **options
+            ).decode("utf-8")
+        except (OSError, subprocess.SubprocessError) as error:
+            raise ValueError("Cannot read Git HEAD") from error
+
+        lines = unified_diff(
+            original.splitlines(keepends=True), current.splitlines(keepends=True),
+            fromfile=f"a/{path}", tofile=f"b/{path}",
+        )
+        diff = "".join(
+            line if line.endswith("\n") else line + "\n\\ No newline at end of file\n"
+            for line in lines
+        )
+        if len(diff.encode()) > MAX_FILE_SIZE:
+            raise ValueError("Diff too large")
+        return diff
