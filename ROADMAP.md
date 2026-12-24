@@ -16,8 +16,23 @@ checks for a .git marker and lists visible Python files even when Git ignores th
 The review CLI now requests read_file through MCP inside a working tree.
 13 tests passed. A real MCP subprocess delivered the source to a mocked model.
 Denied paths stopped before model initialization. The live Qwen result below
-predates this integration. Next, add Git diffs, repository structure and
-external client checks.
+predates this integration.
+
+## Next in Phase 2 · Review Git changes
+
+The next planned MCP tool is `get_git_diff`. A diff shows the lines a developer
+removed and added. Start with one tracked Python file and compare the working
+copy with the last commit (HEAD). This includes staged and unstaged edits.
+
+1. Show the diff in the inspection CLI first. For a change from `x / 2` to
+   `x / 0`, show the old and new lines with the file path and line numbers.
+2. Apply the existing repository access and size limits. Test a clean file,
+   staged and unstaged edits, denied paths and a repository without a commit.
+3. Connect the tool to review. Python skips the model for an empty diff or
+   failed read. Otherwise it asks Qwen to flag bugs introduced by the edit.
+   The diff establishes what changed. AI findings remain unverified.
+
+Repository structure and external client checks follow within Phase 2.
 
 ## Follow one review
 

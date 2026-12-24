@@ -49,6 +49,10 @@ Choose a root you are willing to share with that client. Visible Python files
 include untracked and Git-ignored files. Hidden paths, symlinks, nested Git
 repositories, venv and __pycache__ directories are excluded.
 
+To see the access check in action from the RepoGuard root, run
+`python -m app.main .gitignore`. The server rejects this non-Python file
+with "Path is outside the supported file list" before the model starts.
+
 ## Tests
 
 ```bash

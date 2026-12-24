@@ -38,3 +38,7 @@ git diff --check
 
 After each milestone update ROADMAP.md with the decision, evidence, limitations,
 open questions and next implementation step. Record live results separately from mocks.
+
+Whenever a feature or significant milestone is ready to commit, suggest a concise
+commit message covering the completed changes. Leave staging and committing to
+the developer unless explicitly asked.
