@@ -7,6 +7,39 @@ from app.llm.ollama_client import OllamaClient
 from app.main import main
 
 
+@pytest.mark.parametrize("denied", [False, True])
+def test_diff_stops_before_model(monkeypatch, tmp_path, capsys, denied):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "demo.py").write_text("x = 1")
+    monkeypatch.setattr(sys, "argv", ["main.py", "--diff", "demo.py"])
+    with (
+        patch("app.main.inspect_repository", return_value="") as inspect,
+        patch("app.main.OllamaClient") as model,
+        patch("app.main.read_python_file") as direct,
+    ):
+        if denied:
+            inspect.side_effect = ValueError("Access denied")
+            with pytest.raises(SystemExit, match="1"):
+                main()
+            assert "Access denied" in capsys.readouterr().out
+        else:
+            main()
+            assert "No changes since HEAD" in capsys.readouterr().out
+        inspect.assert_awaited_once_with(tmp_path.resolve(), "demo.py", diff=True)
+        model.assert_not_called()
+        direct.assert_not_called()
+
+
+def test_diff_requires_repository(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "demo.py").write_text("pass")
+    monkeypatch.setattr(sys, "argv", ["main.py", "--diff", "demo.py"])
+    with patch("app.main.OllamaClient") as model, pytest.raises(SystemExit, match="1"):
+        main()
+    model.assert_not_called()
+
+
 def test_repository_review(monkeypatch, tmp_path, capsys):
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".git").mkdir()

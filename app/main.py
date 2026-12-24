@@ -1,5 +1,6 @@
 """Review repository source through MCP or a standalone Python file."""
 
+import argparse
 import asyncio
 import sys
 from pathlib import Path
@@ -9,7 +10,7 @@ from app.llm.ollama_client import OllamaClient
 from app.mcp.client import inspect_repository
 
 
-def review_source(path: Path) -> str:
+def review_source(path: Path, *, diff: bool = False) -> str:
     """Keep the original path components so MCP can reject links and traversal."""
     absolute = path.absolute()
     cwd = Path.cwd()
@@ -19,9 +20,11 @@ def review_source(path: Path) -> str:
                 raise ValueError("File outside the current repository")
             relative = absolute.relative_to(root).as_posix()
             try:
-                return asyncio.run(inspect_repository(root, relative))
+                return asyncio.run(inspect_repository(root, relative, diff=diff))
             except (OSError, ExceptionGroup) as error:
                 raise RuntimeError("MCP repository read failed") from error
+    if diff:
+        raise ValueError("--diff requires a Git repository")
     return read_python_file(path)
 
 
@@ -51,20 +54,28 @@ def read_python_file(file_path: Path) -> str:
 
 def main() -> None:
     """Analyze one Python file with the configured local Ollama model."""
-    if len(sys.argv) != 2:
-        print("Usage: python -m app.main <file_path>")
-        sys.exit(1)
-
-    file_path = Path(sys.argv[1])
+    parser = argparse.ArgumentParser(description=main.__doc__)
+    parser.add_argument("--diff", action="store_true", help="Review changes since HEAD")
+    parser.add_argument("file_path", type=Path)
+    args = parser.parse_args()
+    file_path = args.file_path
 
     try:
         if not file_path.exists():
             raise ValueError(f"File not found: {file_path}")
-        code = review_source(file_path)
+        code = review_source(file_path, diff=args.diff)
+        if args.diff and not code.strip():
+            print("No changes since HEAD. Skipping AI review.")
+            return
         if not code.strip():
             raise ValueError("Source file is empty")
-        findings = OllamaClient().analyze_code(code, source_name=str(file_path))
-        print("AI Code Review Findings:")
+        client = OllamaClient()
+        if args.diff:
+            findings = client.analyze_diff(code, source_name=str(file_path))
+            print("AI Change Review Findings:")
+        else:
+            findings = client.analyze_code(code, source_name=str(file_path))
+            print("AI Code Review Findings:")
         print("Status: UNVERIFIED (AI-generated; no tests or analysis were run)")
         print(findings)
     except (ValueError, RuntimeError) as error:

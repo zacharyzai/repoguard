@@ -31,8 +31,21 @@ changes can appear. New and deleted paths are outside this first version.
 access denial, size limits, missing commits and untracked paths. The live CLI
 reported an unchanged example. The diff inspection runs without a model.
 
-Next, add a change review option. Python should skip Qwen on empty diffs
-or failed reads and otherwise request findings about the new lines.
+## Phase 2 · Review Git changes
+
+`python -m app.main --diff examples/buggy_code.py` requests the patch through
+MCP. Python sends the filename and patch to Qwen with instructions to focus on
+new problems. The smaller input can omit relevant callers. Use whole-file
+review when more context is needed.
+
+18 tests passed. The CLI test used a real MCP subprocess and mocked reviewer.
+The live unchanged example skipped AI review. A separate live adapter call
+sent a synthetic change from x / 2 to x / 0 to local Qwen. It identified the
+new division by zero but suggested rejecting zero numerators in the repair,
+which would break valid input for x / 2. The repair was never run.
+
+Next, add repository structure inspection. Decide which directory information
+helps explain where the changed function and its tests live.
 
 Repository structure and external client checks follow within Phase 2.
 

@@ -70,7 +70,25 @@ The MCP tool `get_git_diff` compares the last commit with the saved file,
 including staged and unstaged changes together. It requires a Python file
 present in both versions. Each version and the resulting diff must fit the
 file size limit (20,000 bytes by default). This inspection prints the changes
-locally. The review command still sends the whole file to Qwen.
+locally.
+
+## Review a change with Qwen
+
+With local Ollama running, review the saved edit from the example above.
+
+```sh
+python -m app.main --diff examples/buggy_code.py
+```
+
+Python asks MCP for the diff. If the file is unchanged, you see
+`No changes since HEAD. Skipping AI review.` If access fails, you see an error.
+Both paths skip Ollama. For a change, Python sends the filename and diff
+(including nearby lines) to Qwen. The prompt asks which bugs the edit introduced.
+Changing `x / 0` to `x / 2` removes the division by zero. Reversing that edit
+introduces it. Check the direction of the change when reading the UNVERIFIED
+review. Code outside the displayed context may affect the result.
+
+Omit `--diff` to review the whole file, including standalone Python files.
 
 ## Tests
 

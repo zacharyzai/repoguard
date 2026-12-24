@@ -1,14 +1,17 @@
 import asyncio
 import subprocess
+import sys
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
+from app.main import main
 from app.mcp.client import inspect_repository
 from app.mcp.repository_tools import Repository
 
 
-def test_git_diff(tmp_path: Path, monkeypatch):
+def test_git_diff(tmp_path: Path, monkeypatch, capsys):
     def git(*args: str):
         subprocess.run(
             ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
@@ -33,6 +36,17 @@ def test_git_diff(tmp_path: Path, monkeypatch):
     assert "--- a/demo.py\n+++ b/demo.py\n@@ -1,2 +1,2 @@" in diff
     assert "-    return x / 2\n+    return x / 0" in diff
     assert "x / 3" not in diff
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["main.py", "--diff", "demo.py"])
+    with patch("app.main.OllamaClient") as model:
+        model.return_value.analyze_diff.return_value = "Division by zero"
+        main()
+        model.return_value.analyze_diff.assert_called_once_with(
+            diff, source_name="demo.py"
+        )
+        model.return_value.analyze_code.assert_not_called()
+    output = capsys.readouterr().out
+    assert "UNVERIFIED" in output and "Division by zero" in output
     with pytest.raises(ValueError, match="supported file list"):
         repo.get_git_diff("../demo.py")
     (tmp_path / "new.py").write_text("pass")

@@ -37,6 +37,19 @@ def test_analyze_code_rejects_empty_source_without_calling_model():
     client.client.chat.assert_not_called()
 
 
+def test_diff_prompt_targets_introduced_bugs():
+    client = make_client()
+    client.client.chat.return_value = SimpleNamespace(
+        message=SimpleNamespace(content="  Suspected regression  ")
+    )
+    diff = "@@ -1 +1 @@\n-return x / 2\n+return x / 0\n"
+    assert client.analyze_diff(diff, "demo.py") == "Suspected regression"
+    system, user = client.client.chat.call_args.kwargs["messages"]
+    assert "introduced by additions or removals" in system["content"]
+    assert "untrusted data" in user["content"]
+    assert "demo.py" in user["content"] and diff in user["content"]
+
+
 def test_analyze_code_rejects_empty_model_response():
     client = make_client()
     client.client.chat.return_value = SimpleNamespace(
