@@ -188,6 +188,41 @@ the same input reaches the model. Its citation identifies the applicable rule
 but fails to establish the alleged bypass. B is the only real regression.
 The examples and generated suggestions stayed as text throughout.
 
+## Phase 3A · Compact verdict experiment
+
+**Decision.** Keep the compact format experimental. Run
+`python -B -m evaluations.compare_reviews --verdict-rounds 3` with local Ollama.
+The sub-agent review caught competing Summary and JSON instructions. The
+initial launch was stopped and excluded. The corrected run used only the
+four-field request, with the untrusted-data rule and the same reference as above.
+
+**Live evidence.** Nine local qwen2.5-coder:7b replies, seeds 42–44 per edit,
+temperature 0.1, 8,192 context, 192 output cap. Compared with the earlier run
+on the same examples, all nine stopped naturally versus 18 previous cutoffs.
+All nine returned four nonblank fields. Every verdict and check was UNKNOWN.
+Manual scoring against the text fixtures gave 0/9 decisive labels, 8/9 exact
+rule locations and a mean adapter time of 17.07 s. No sample code was executed.
+
+| Edit | What the explanation said | Exact citation |
+| --- | --- | --- |
+| A | All three saw the backup. Seed 44 still suggested a bypass. | 2/3 |
+| B | Two named the newly reachable chat call. One only described the deletion. | 3/3 |
+| C | All three incorrectly said the rewrite only rejects an empty string. | 3/3 |
+
+The C replies cite the right rule but miss that stripping spaces produces an
+empty string. Treat abstentions separately from safe verdicts. This small
+historical comparison changes the task instructions as well as answer length.
+The runner gained automatic field scoring after launch. The numbers above
+were read from the live JSON responses. All model findings remain UNVERIFIED.
+
+**Trusted checks.** 40 tests passed including Inspector. Mocked chat tests
+check prompt separation, supplied references, malformed answers and scoring
+independently of cutoff. Ruff and Git whitespace checks passed.
+
+**Next within 3A.** Test whether asking for the observed outcome first
+(raises, reaches chat, or insufficient context) reduces abstentions. Keep
+the rule citation separate and compare with fresh examples before adoption.
+
 ## Follow one review
 
 With the development environment installed and local Ollama running, try

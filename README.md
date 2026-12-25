@@ -243,3 +243,26 @@ Record missing conclusions as inconclusive. An omitted citation means the
 visible reply lacks it. Longer reviews may contain more information.
 The `cited` field matches supplied path and line strings in the response.
 Read the claim alongside the patch to check whether it is justified.
+
+### Measure short verdicts
+
+```sh
+.venv/bin/python -B -m evaluations.compare_reviews --verdict-rounds 3
+```
+
+This makes nine local calls on the same three patches and seeds with references
+and the same 192-token cap. Compare with the previous run in ROADMAP.md.
+The experiment asks Qwen for a four-field JSON answer. For example, deleting
+the first check in A leaves analyze responsible for rejecting three spaces.
+Look for SAFE, the remaining check, the rule location and a before/after example.
+
+- `complete` checks that the object has the four required nonblank strings
+  and a recognized verdict. UNKNOWN is an allowed answer.
+- `label_match` compares the verdict with the expected behavior for that case.
+  A missing or invalid label yields null. UNKNOWN counts as an abstention.
+- `citation_match` checks the citation field against supplied locations.
+  Inspect the explanation to see whether the rule supports the diagnosis.
+- `stop` reports how generation ended. A completed answer can still be wrong.
+
+The runner keeps the model output UNVERIFIED. The experiment only changes the
+optional comparison command. The examples stay as text.

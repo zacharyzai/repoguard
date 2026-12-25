@@ -5,7 +5,56 @@ from unittest.mock import Mock
 import pytest
 
 from app.llm.ollama_client import OllamaClient
-from evaluations.compare_reviews import compare, patch_for
+from evaluations.compare_reviews import compare, patch_for, score_verdict
+
+
+def test_compact_verdict_with_same_evidence(capsys):
+    client = OllamaClient()
+    client.client = Mock()
+    ref = "docs/validation-rules.md:3"
+    content = json.dumps({
+        "verdict": "SAFE", "check": "analyze", "citation": ref,
+        "evidence": "The backup stops it.",
+    })
+    client.client.chat.return_value = SimpleNamespace(
+        message=SimpleNamespace(content=content), done_reason="length"
+    )
+    compare(client, verdict_rounds=3)
+    rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert len(rows) == 9
+    for row, call in zip(rows, client.client.chat.call_args_list, strict=True):
+        system, user = call.kwargs["messages"]
+        assert "JSON object" in system["content"]
+        assert "Summary" not in system["content"]
+        assert "untrusted" in system["content"]
+        assert ref in user["content"] and patch_for(row["case"]) in user["content"]
+        assert row["complete"] and row["stop"] == "length"
+        assert row["label_match"] == (row["case"] != "B")
+        assert row["citation_match"] and row["status"] == "UNVERIFIED"
+        assert call.kwargs["options"]["num_predict"] == 192
+        assert call.kwargs["options"]["seed"] == 41 + row["round"]
+
+
+@pytest.mark.parametrize("reply", ["{", "[]", "null", '{"verdict":"SAFE"}'])
+def test_incomplete_verdict(reply):
+    assert not score_verdict("A", reply, [])["complete"]
+
+
+def test_verdict_has_separate_citation_and_unknown():
+    reply = json.dumps({
+        "verdict": "UNKNOWN", "check": "UNKNOWN", "citation": "README.md:30",
+        "evidence": "Cannot tell.",
+    })
+    scores = score_verdict("C", reply, ["README.md:3"])
+    assert scores == {"complete": True, "label_match": False, "citation_match": False}
+
+
+def test_verdict_requires_document():
+    client = OllamaClient()
+    client.client = Mock()
+    with pytest.raises(ValueError, match="references"):
+        client.analyze_diff(patch_for("A"), "demo.py", verdict=True)
+    client.client.chat.assert_not_called()
 
 
 def test_trace_pairs_hold_model_inputs_fixed(capsys):

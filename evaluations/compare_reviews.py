@@ -14,6 +14,7 @@ from app.rag.retriever import retrieve, review_query
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "demo.py"
+EXPECTED = {"A": "SAFE", "B": "REGRESSION", "C": "SAFE"}
 GUARD = '    if not code.strip():\n        raise ValueError("Empty source")\n'
 BACKUP = "def analyze(code):\n" + GUARD + "    return model.chat(code)\n\n"
 HEADER = "def review(code):\n"
@@ -35,7 +36,32 @@ def patch_for(case: str) -> str:
     ))
 
 
-def compare(client: OllamaClient, *, trace_rounds: int = 0) -> None:
+def score_verdict(case: str, reply: str, refs: list[str]) -> dict:
+    """Check form, fixture label and reference independently of model wording."""
+    try:
+        fields = json.loads(reply)
+    except (ValueError, RecursionError):
+        fields = None
+    required = {"verdict", "check", "citation", "evidence"}
+    if not isinstance(fields, dict):
+        fields = {}
+    label = fields.get("verdict")
+    valid = label in ("SAFE", "REGRESSION", "UNKNOWN")
+    complete = valid and set(fields) == required and all(
+        isinstance(value, str) and value.strip() for value in fields.values()
+    )
+    return {
+        "complete": complete,
+        "label_match": label == EXPECTED[case] if valid else None,
+        "citation_match": fields.get("citation") in refs,
+    }
+
+
+def compare(
+    client: OllamaClient, *, trace_rounds: int = 0, verdict_rounds: int = 0
+) -> None:
+    if trace_rounds and verdict_rounds:
+        raise ValueError("Choose one experiment")
     for index, case in enumerate(CASES):
         diff = patch_for(case)
         query = review_query(diff, diff=True)
@@ -44,23 +70,25 @@ def compare(client: OllamaClient, *, trace_rounds: int = 0) -> None:
         if not context:
             raise ValueError(f"Case {case} lacks context. Check documents and budget.")
         modes = ("context", "trace") if trace_rounds else ("plain", "context")
-        for trial in range(trace_rounds or 1):
+        if verdict_rounds:
+            modes = ("verdict",)
+        for trial in range(trace_rounds or verdict_rounds or 1):
             order = modes if (index + trial) % 2 == 0 else modes[::-1]
             for mode in order:
-                run_review(client, case, diff, mode, context, trial, bool(trace_rounds))
+                seed = 42 + trial if trace_rounds or verdict_rounds else None
+                run_review(client, case, diff, mode, context, seed)
 
 
 def run_review(
     client: OllamaClient, case: str, diff: str, mode: str, context: str,
-    trial: int, paired: bool,
+    seed: int | None,
 ) -> None:
     supplied = "" if mode == "plain" else context
-    seed = 42 + trial if paired else None
     start = perf_counter()
-    if paired:
+    if seed is not None:
         reply = client.analyze_diff(
             diff, NAME, context=supplied, trace=mode == "trace", seed=seed,
-            max_tokens=192,
+            max_tokens=192, verdict=mode == "verdict",
         )
     else:
         reply = client.analyze_diff(diff, NAME, context=supplied)
@@ -69,16 +97,23 @@ def run_review(
     cited = [
         ref for ref in refs if re.search(rf"(?<![\w./-]){re.escape(ref)}\b", reply)
     ]
+    scores = score_verdict(case, reply, refs) if mode == "verdict" else {}
     print(json.dumps({
-        "case": case, "mode": mode, "model": client.model, "round": trial + 1,
-        "seed": seed, "stop": client.stop_reason if paired else None,
+        "case": case, "mode": mode, "model": client.model,
+        "round": seed - 41 if seed is not None else 1,
+        "seed": seed, "stop": client.stop_reason if seed is not None else None,
         "seconds": round(elapsed, 2), "supplied": refs, "cited": cited,
-        "status": "UNVERIFIED", "reply": reply,
+        "status": "UNVERIFIED", "reply": reply, **scores,
     }), flush=True)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--trace-rounds", type=int, choices=range(1, 11))
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--trace-rounds", type=int, choices=range(1, 11))
+    group.add_argument("--verdict-rounds", type=int, choices=range(1, 11))
     args = parser.parse_args()
-    compare(OllamaClient(timeout=300), trace_rounds=args.trace_rounds or 0)
+    compare(
+        OllamaClient(timeout=300), trace_rounds=args.trace_rounds or 0,
+        verdict_rounds=args.verdict_rounds or 0,
+    )
