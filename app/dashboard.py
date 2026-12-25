@@ -61,6 +61,7 @@ def review(root: Path, path: str, diff: bool, references: bool, expected: str) -
 
 def make_server(root: Path, port: int) -> ThreadingHTTPServer:
     repo = Repository(root)
+    workspace = hashlib.sha256(str(repo.root).encode()).hexdigest()
     lock = Lock()
 
     class Handler(BaseHTTPRequestHandler):
@@ -104,6 +105,7 @@ def make_server(root: Path, port: int) -> ThreadingHTTPServer:
                 return self.respond({
                     "files": repo.list_files(), "root": repo.root.name,
                     "model": MODEL_NAME,
+                    "workspace": workspace,
                 })
             self.respond({"error": "Unknown route"}, 404)
 

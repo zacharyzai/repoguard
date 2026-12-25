@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 const file = $("file"), run = $("run"), refs = $("refs"), source = $("source");
 const report = $("report"), article = report.querySelector("article");
 let diff = false, snapshot = "", markdown = "", busy = false;
+let workspace = "", latest = null;
 
 function element(tag, value, className = "") {
   const el = document.createElement(tag);
@@ -27,6 +28,7 @@ function settings() {
 
 function lock(active) {
   busy = active;
+  $("history").disabled = active || !workspace;
   for (const id of ["file","whole","diff","refresh","refs"]) $(id).disabled = active;
   run.disabled = active || !snapshot;
   run.querySelector("span").textContent = active && snapshot ? "Reviewing…" : "Run review";
@@ -41,6 +43,7 @@ function state(status, title, hint) {
   $("hint").textContent = hint;
   $("notice").textContent = "";
   markdown = "";
+  latest = null;
 }
 
 function showCode(code) {
@@ -85,6 +88,11 @@ async function preview(refresh = false) {
   try {
     if (refresh) {
       const data = await api("files");
+      if (workspace && workspace !== data.workspace) {
+        throw new Error("Repository changed. Reload this page.");
+      }
+      workspace = data.workspace;
+      updateCount();
       $("root").textContent = data.root;
       $("model").textContent = data.model;
       const selected = file.value || "examples/buggy_code.py";
@@ -128,7 +136,7 @@ function inline(parent, line) {
   }
 }
 
-function renderReport(reply) {
+function renderReport(reply, article = report.querySelector("article")) {
   article.replaceChildren();
   let block = null;
   for (const line of reply.split("\n")) {
@@ -162,6 +170,12 @@ run.onclick = async () => {
     report.hidden = false;
     renderReport(result.findings);
     const paths = [...$("passages").querySelectorAll("b")].map(b => b.textContent);
+    latest = {
+      ...settings(), id: crypto.randomUUID(), time: Date.now(), paths,
+      model: $("model").textContent, findings: result.findings
+    };
+    $("keep").disabled = false;
+    $("keep").textContent = "Save locally";
     markdown = ["# RepoGuard review", "Status: UNVERIFIED", file.value,
       diff ? "Changes since HEAD" : "Whole file", $("model").textContent,
       "References supplied: " + (paths.join(", ") || "none"), result.findings].join("\n\n");
@@ -172,6 +186,114 @@ run.onclick = async () => {
     lock(false);
   }
 };
+
+// A report can quote source. Write only after an explicit save.
+const historyKey = () => "repoguard:v1:" + workspace;
+
+function savedReviews() {
+  const rows = JSON.parse(localStorage.getItem(historyKey()) || "[]");
+  if (!Array.isArray(rows) || !rows.every(row =>
+    row && ["id","path","model","findings","snapshot"].every(k => typeof row[k] === "string")
+    && Number.isFinite(row.time) && typeof row.diff === "boolean"
+    && Array.isArray(row.paths) && row.paths.every(path => typeof path === "string")
+  )) throw new Error("Invalid history");
+  return rows;
+}
+
+function updateCount() {
+  try { $("count").textContent = savedReviews().length; }
+  catch { $("count").textContent = "–"; }
+}
+
+function storeReviews(rows) {
+  if (rows.length) localStorage.setItem(historyKey(), JSON.stringify(rows));
+  else localStorage.removeItem(historyKey());
+  updateCount();
+}
+
+$("keep").onclick = () => {
+  if (!latest || busy) return;
+  const consent = "Save this review in this browser? It may quote private code. " +
+    "Anyone using this profile can read it. Only the latest 20 saved reviews are kept.";
+  if (!confirm(consent)) return;
+  try {
+    const others = savedReviews().filter(row => row.id !== latest.id);
+    storeReviews([latest, ...others.slice(0, 19)]);
+    $("keep").textContent = "Saved";
+    $("keep").disabled = true;
+    $("notice").textContent = "";
+  } catch {
+    $("notice").textContent = "Browser storage unavailable or full. Download the report instead.";
+  }
+};
+
+function describe(row) {
+  return [new Date(row.time).toLocaleString(), row.diff ? "Git diff" : "Whole file",
+    row.model, row.paths.length + (row.paths.length === 1 ? " reference" : " references")].join(" · ");
+}
+
+function openSaved(row) {
+  $("savedList").hidden = true;
+  $("comparison").hidden = false;
+  $("historyNotice").textContent = "";
+  $("reviewPath").textContent = row.path;
+  $("metadata").textContent = describe(row) + (row.paths.length ? " · " + row.paths.join(", ") : "");
+  const sameFile = row.path === file.value && row.diff === diff;
+  const matched = sameFile && snapshot && row.snapshot === snapshot;
+  const compare = sameFile && latest && row.id !== latest.id;
+  $("match").textContent = !sameFile
+    ? "Select the same file and review scope to compare with a new review."
+    : !snapshot ? "No preview to compare."
+    : matched ? "Source and references match the current preview."
+    : "Source or references differ from the current preview.";
+  renderReport(row.findings, $("old"));
+  $("currentPane").hidden = !compare;
+  if (compare) {
+    $("currentMeta").textContent = describe(latest) + (latest.paths.length ? " · " + latest.paths.join(", ") : "");
+    renderReport(latest.findings, $("current"));
+  } else $("current").replaceChildren();
+  $("remove").onclick = () => {
+    if (!confirm("Delete this review from this browser?")) return;
+    try {
+      storeReviews(savedReviews().filter(other => other.id !== row.id));
+      if (latest?.id === row.id) {
+        $("keep").textContent = "Save locally";
+        $("keep").disabled = false;
+      }
+      listSaved();
+    } catch { $("historyNotice").textContent = "Could not delete the review."; }
+  };
+  $("library").scrollTop = 0;
+  $("back").focus();
+}
+
+function listSaved() {
+  $("comparison").hidden = true;
+  $("savedList").hidden = false;
+  $("savedList").replaceChildren();
+  $("historyNotice").textContent = "";
+  try {
+    const rows = savedReviews();
+    if (!rows.length) $("savedList").textContent = "No reviews saved yet.";
+    for (const row of rows) {
+      const button = element("button", "");
+      button.append(element("strong", row.path), element("small", describe(row)));
+      button.onclick = () => openSaved(row);
+      $("savedList").append(button);
+    }
+  } catch { $("historyNotice").textContent = "Unable to read saved reviews in this browser."; }
+  updateCount();
+}
+
+$("history").onclick = () => { listSaved(); $("library").showModal(); };
+$("closeHistory").onclick = () => $("library").close();
+$("library").onclose = () => {
+  $("old").replaceChildren();
+  $("current").replaceChildren();
+  $("remove").onclick = null;
+};
+$("back").onclick = listSaved;
+window.addEventListener("storage", updateCount);
 
 $("copy").onclick = async () => {
   try {

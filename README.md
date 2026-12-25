@@ -37,6 +37,23 @@ From the installed project root, start the dashboard and open
    they changed. Compare the UNVERIFIED suggestions with the source. Copy the
    report or download it as Markdown. Changing the selection clears the report.
 
+### Save and compare reviews
+
+After reviewing a file, click **Save locally** and confirm. Edit the file,
+refresh the preview and run another review in the same scope. Open **Saved
+reviews** and select the older report. Both reviews appear together. The
+match message compares the saved source or diff and supplied references with
+the current preview. Refresh after editing on disk. A matching preview does
+not establish that the findings are correct.
+
+The browser keeps the latest 20 explicit saves per repository path and local
+address, including the port. It stores the AI reply, file path, scope, model,
+time, reference locations and a fingerprint of the preview. Replies can contain
+private code. Other users of this browser profile can read saved reports.
+Use **Delete saved review** to remove one or clear site data to erase history
+for all repositories on this address. Moving the checkout changes its history
+key. A different repository at the same path reuses that key.
+
 The server listens on loopback and supports one active review at a time.
 Use it on a trusted machine. Local processes can access the selected working
 tree through the dashboard. Review only repositories you intend to share

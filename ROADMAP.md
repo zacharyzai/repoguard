@@ -305,6 +305,26 @@ current page and requires a loopback Ollama host. Large repositories still
 pay for directory scans. Decide whether persistent local reports are useful
 after trying the flow. Next, address practical friction from regular reviews.
 
+## Dashboard · Saved reviews
+
+**Decision.** Save findings only on request in browser storage. Keep the newest
+20 per repository root and browser origin. The server supplies a stable key
+derived from the resolved root. When a developer changes the zero divisor
+and reruns a whole-file review, the old and current reports can appear together.
+The preview fingerprint covers code, scope, filename and supplied references.
+Users can compare and delete reports without making another Ollama request.
+
+**Evidence.** Chrome with the live dashboard and mocked review replies showed
+no writes before consent, persistence after reload, side-by-side comparison,
+inert HTML text and deletion. The dialog fit a 375-pixel viewport. All 59
+trusted tests passed with Inspector, including the workspace identifier check.
+Ruff, JavaScript syntax and Git whitespace checks passed. No live model run.
+
+**Limits.** The browser profile can expose saved replies, including code quotes.
+The original source is not archived. Changing ports or moving a checkout changes
+the key. Stored reviews cannot establish whether a fix works. Next, decide
+whether users need a way to mark individual findings for follow-up.
+
 ## Follow one review
 
 With the development environment installed and local Ollama running, try

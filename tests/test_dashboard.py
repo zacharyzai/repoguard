@@ -23,7 +23,10 @@ def test_local_server_checks_origin_and_host(repo):
             host = f"127.0.0.1:{server.server_port}"
             conn = HTTPConnection(host, timeout=10)
             conn.request("GET", "/api/files")
-            assert json.load(conn.getresponse())["files"] == ["example.py"]
+            workspace = json.load(conn.getresponse())
+            assert workspace["files"] == ["example.py"]
+            assert len(workspace["workspace"]) == 64
+            assert str(repo) not in workspace["workspace"]
             conn.request("GET", "/", headers={"Host": "outside.test"})
             assert conn.getresponse().status == 403
             conn.request("POST", "/api/review", "{}", {

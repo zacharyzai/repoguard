@@ -23,7 +23,10 @@
  <span class="local"><i></i> Local workspace</span>
 </div></header>
 <main class="wrap">
- <h1>Code review</h1>
+ <div class="pageTitle">
+  <h1>Code review</h1>
+  <button id="history" disabled>Saved reviews <span id="count">0</span></button>
+ </div>
  <p class="subtitle">Inspect a Python file or review changes since your last commit.</p>
  <div class="toolbar">
   <label class="picker"><svg><use href="#icon-file"/></svg>
@@ -76,6 +79,7 @@
    </div>
    <div id="report" hidden><p>AI-generated · Check each finding against the code.</p><article></article>
     <button id="copy"><svg><use href="#icon-copy"/></svg><span>Copy report</span></button>
+    <button id="keep">Save locally</button>
     <button id="save">Download .md</button>
    </div>
    <div class="model">Ollama <span id="model"></span></div>
@@ -84,4 +88,26 @@
  <div role="status" id="notice"></div>
  <footer><svg><use href="#shield"/></svg> Local review only. RepoGuard reads your code without running it.</footer>
 </main>
+<dialog id="library" aria-labelledby="historyTitle">
+ <div class="panelhead">
+  <h2 id="historyTitle">Saved reviews</h2>
+  <button id="closeHistory" aria-label="Close saved reviews">Close</button>
+ </div>
+ <div class="historyBody">
+  <p id="privacy">Saved in this browser for this repository. Reports may quote
+   private code. Saving keeps the findings and reference paths for up to 20 reviews.</p>
+  <div id="savedList"></div>
+  <div id="comparison" hidden>
+   <button id="back">← All saved reviews</button>
+   <h3 id="reviewPath"></h3>
+   <p id="match"></p>
+   <div class="compareGrid">
+    <section><h3>Saved · UNVERIFIED</h3><p id="metadata"></p><article id="old"></article></section>
+    <section id="currentPane"><h3>Current · UNVERIFIED</h3><p id="currentMeta"></p><article id="current"></article></section>
+   </div>
+   <button id="remove">Delete saved review</button>
+  </div>
+  <p role="status" id="historyNotice"></p>
+ </div>
+</dialog>
 </body></html>
