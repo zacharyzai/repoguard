@@ -1,6 +1,7 @@
 # RepoGuard AI learning roadmap
 
-**Active Phase 3A · Local document retrieval.** The user approved moving forward.
+**Active milestone · Local review dashboard.** The user brought this UI forward
+from Phase 5. Further prompt experiments are paused.
 Phase 1 implementation and smoke test are complete.
 
 ## How repository inspection works
@@ -280,6 +281,29 @@ whitespace checks passed. Model outputs remain UNVERIFIED.
 **Next within 3A.** Try the direct call and the missing helper with a minimal
 code-only request to see whether the reference changes the prediction.
 Keep regular reviews unchanged until the model can distinguish them.
+
+## Local review dashboard
+
+A developer picks a file and previews the source or saved Git changes through
+MCP. Python uses the same document budget as the CLI. On Run review it rechecks
+the selected input and references against a digest of the preview. A mismatch
+requires a refresh. One local Ollama request runs at a time. The report can
+be copied or downloaded. Existing CLI reviews remain available.
+
+**Live demo.** Chrome displayed the example and Qwen identified division by
+zero. Its proposed guard checked the numerator and still divided by zero for
+nonzero inputs. The UNVERIFIED report appeared beside the original source.
+Neither the example nor suggested tests were executed. The browser showed
+an unchanged diff, highlighted saved edits and displayed paths for project
+references on app/config.py. A mobile-width check used a 375-pixel viewport.
+
+**Focused checks.** A mocked browser reply kept embedded HTML inert and
+downloaded a Markdown report. Server tests cover local request boundaries,
+changed previews, reference consistency and clean diffs. No model benchmark
+was run. The dashboard serves a single selected root, keeps reports in the
+current page and requires a loopback Ollama host. Large repositories still
+pay for directory scans. Decide whether persistent local reports are useful
+after trying the flow. Next, address practical friction from regular reviews.
 
 ## Follow one review
 

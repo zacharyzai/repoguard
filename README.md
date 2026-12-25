@@ -17,6 +17,35 @@ ollama pull qwen2.5-coder:7b
 
 ## Usage
 
+### Local dashboard
+
+From the installed project root, start the dashboard and open
+[RepoGuard in your browser](http://127.0.0.1:8765/).
+
+```sh
+.venv/bin/python -B -m app.dashboard
+```
+
+1. Choose a Python file. Start with `examples/buggy_code.py` to see division by
+   zero. Choose **Git diff** to inspect edits since HEAD or **Whole file** for
+   the entire source. The refresh button reloads saved changes.
+2. Turn on **Include in review** to inspect the matching rule text and line
+   references. Large inputs can leave no room for references. Preview works
+   with Ollama off.
+3. Click **Run review** with local Ollama running. RepoGuard checks the preview
+   again before sending code and selected references to the model. Refresh if
+   they changed. Compare the UNVERIFIED suggestions with the source. Copy the
+   report or download it as Markdown. Changing the selection clears the report.
+
+The server listens on loopback and supports one active review at a time.
+Use it on a trusted machine. Local processes can access the selected working
+tree through the dashboard. Review only repositories you intend to share
+with local Ollama. Stop the server with Ctrl+C. Use another port or point
+the installed command at a different Git root with
+`repoguard-dashboard /absolute/path/to/repo --port 8766`.
+
+### Command line
+
 ```bash
 python -m app.main examples/buggy_code.py
 ```

@@ -21,6 +21,7 @@ dev = [
 
 [project.scripts]
 repoguard = "app.main:main"
+repoguard-dashboard = "app.dashboard:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["app"]

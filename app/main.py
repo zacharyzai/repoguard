@@ -63,6 +63,13 @@ def read_python_file(file_path: Path) -> str:
         raise ValueError(f"Cannot read file: {error}") from error
 
 
+def review_context(root: Path, name: str, code: str, *, diff: bool) -> str:
+    """Select the same bounded reference records for CLI and dashboard reviews."""
+    query = review_query(code, diff=diff)
+    candidates = build_context(retrieve(query, load_documents(root)))
+    return fit_context(code, name, candidates)
+
+
 def main() -> None:
     """Analyze one Python file with the configured local Ollama model."""
     parser = argparse.ArgumentParser(description=main.__doc__)
@@ -88,9 +95,7 @@ def main() -> None:
             root = repository_root(file_path)
             if root is None:
                 raise ValueError("Document retrieval requires a Git repository")
-            query = review_query(code, diff=args.diff)
-            candidates = build_context(retrieve(query, load_documents(root)))
-            context = fit_context(code, str(file_path), candidates)
+            context = review_context(root, str(file_path), code, diff=args.diff)
             if args.retrieve:
                 print(context or "No matching references within budget.")
                 return
