@@ -104,6 +104,43 @@ repair below illustrates the separate problem of evaluating fixes.
 correct edits and paraphrases. Measure citation use and false positives. Decide
 whether grouping neighboring lines improves recall enough to justify more context.
 
+## Phase 3A · Paired review comparison
+
+The optional `evaluations.compare_reviews` runner uses three synthetic patches
+with enough surrounding lines to see the backup check. Each patch goes through
+the standard Ollama diff adapter once per mode. The context arm also includes
+the reference instructions, so the experiment measures that combination.
+All three context requests retrieved only docs/validation-rules.md:3.
+
+Live local qwen2.5-coder:7b, temperature 0.1, 8,192 tokens. Manual scoring
+compares the replies with the control flow shown in the patches. The fixtures
+and generated pytest suggestions were never executed.
+
+| Patch | Plain review | With references |
+| --- | --- | --- |
+| A · Backup guard remains | 141.77 s. False alarm. Contradicted itself about analyze. | 72.99 s. False alarm. Treated rejection in review itself as mandatory. |
+| B · Only guard removed | 71.66 s. Caught the new call on empty input. | 74.09 s. Caught the new call and mentioned whitespace. |
+| C · Equivalent rewrite | 82.73 s. Contradictory reasoning, no explicit bypass claim. | 122.84 s. False alarm. Claimed whitespace bypasses strip. |
+
+Both modes found 1/1 regression. Plain raised 1/2 explicit false alarms and
+context raised 2/2. Plain C first recognized equivalent checks, then claimed
+they could never both be true. Both modes recommended undoing C. All three
+context replies omitted the exact citation (0/3). Only B's new failure follows
+from the supplied rule and patch together. Mean adapter times were 98.72 s
+plain and 89.97 s with context. Loading, caching, order and response lengths
+vary. A single pair per case cannot establish a speed or quality effect.
+
+Both B replies speculated about code execution without evidence in the diff.
+For A, the rule requires stopping before AI analysis. The unchanged analyze
+function still does so. A local check disappearing alone cannot establish
+that a model call happens.
+
+**Checks and next step.** 32 tests passed including Inspector. The two new
+mock-based checks cover pairing and missing references. Ruff and Git whitespace
+checks passed. The live replies remain UNVERIFIED. Next within 3A, test whether
+requiring a trace of the exact input through each remaining guard before making
+a claim reduces false alarms. Repeat the pairs to measure run-to-run variation.
+
 ## Follow one review
 
 With the development environment installed and local Ollama running, try

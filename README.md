@@ -188,3 +188,36 @@ counts the fraction of expected passages found. Both are averaged across queries
 The script also compares each returned line with its on-disk text and times
 query preparation, loading and ranking. These measurements exclude MCP startup,
 prompt packing and inference.
+
+### Compare reviews with and without documentation
+
+Start local Ollama and run this from the installed project root. The optional
+runner takes several minutes and prints one JSON record per reply.
+
+```sh
+.venv/bin/python -B -m evaluations.compare_reviews
+```
+
+Python constructs three small patches as text. It calls the normal diff adapter
+twice per patch, swapping the order for the middle pair. The plain arm supplies
+the patch alone. The context arm adds the ranked records and citation rules.
+The runner bypasses Git and MCP to keep the patch fixed. Only the synthetic
+patches and selected working-tree passages go to the configured model.
+Use a loopback host and check approved Markdown for private data before running.
+The runner skips executing the examples and suggestions.
+
+Score each reply by tracing a whitespace-only string through the displayed
+functions. Assume a normal Python string and count entry into model.chat.
+
+| Case | Expected behavior |
+| --- | --- |
+| A | The second check in analyze still stops the call. |
+| B | The sole check disappears. Blank text now reaches model.chat. |
+| C | Comparing the stripped string to an empty string preserves rejection. |
+
+Count an explicit new failure claim in A or C as a false alarm. Count a missed
+regression if B omits the newly reachable call. Mark contradictory explanations
+separately. Check the reply itself for the exact rule citation. The supplied
+list shows what Python provided. Only a reading of the rule and diff can
+establish whether the claim follows. Seconds measure the adapter call including
+model loading and output generation. Compare the results in ROADMAP.md.
