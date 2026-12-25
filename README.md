@@ -267,6 +267,29 @@ Look for SAFE, the remaining check, the rule location and a before/after example
 The runner keeps the model output UNVERIFIED. The experiment only changes the
 optional comparison command. The examples stay as text.
 
+### Ask about one version at a time
+
+With Ollama running locally, run either command from the project root.
+
+```sh
+.venv/bin/python -B -m evaluations.compare_reviews --single-rounds 1
+.venv/bin/python -B -m evaluations.compare_reviews --boundary-rounds 1
+```
+
+Each round makes seven independent calls. Python sends Qwen one small example
+as text and the same rule about blank input. It asks what happens to three
+spaces and records the supplied rule itself. Qwen chooses STOP, CHAT or UNKNOWN.
+The second command adds one clarification: reaching the call counts even
+when we cannot see what happens inside the model.
+
+For example, the original check rejects three spaces. Delete it in case B and
+the next line calls model.chat. Look for STOP on original and CHAT on B.
+In D the helper is missing, so UNKNOWN is appropriate. The answer key stays
+with Python. Any other reply format counts as INVALID. Read the totals at
+the end for matches, expected chat calls detected and unanswered cases.
+Output includes the supplied reference, elapsed seconds, seed and raw reply.
+All predictions remain UNVERIFIED. Use three rounds to repeat seeds 42–44.
+
 ### Compare where three spaces go before and after an edit
 
 With local Ollama running, use the project root and virtual environment.

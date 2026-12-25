@@ -13,7 +13,46 @@ from evaluations.compare_reviews import (
     patch_for,
     score_outcomes,
     score_verdict,
+    single_versions,
 )
+
+
+def test_single_versions_keep_answer_key_and_citation_local(capsys):
+    client = OllamaClient()
+    client.client = Mock()
+    labels = ["STOP", "STOP", "CHAT", "STOP", "UNKNOWN", "CHAT", "STOP"]
+    client.client.chat.side_effect = [
+        SimpleNamespace(message=SimpleNamespace(content=label), done_reason="stop")
+        for label in labels * 2
+    ]
+    for boundary in (False, True):
+        single_versions(client, 1, boundary=boundary)
+        output = capsys.readouterr()
+        assert "7/7 correct" in output.err and "2/2 expected" in output.err
+        rows = [json.loads(line) for line in output.out.splitlines()]
+        versions = [CASES["B"][0], *(p[1] for p in (CASES | EXTRA).values())]
+        for row, source, call in zip(
+            rows, versions, client.client.chat.call_args_list, strict=True
+        ):
+            system, user = call.kwargs["messages"]
+            assert "citation" not in system["content"].lower()
+            assert "untrusted" in system["content"]
+            assert ("model object exists" in system["content"]) == boundary
+            assert source in user["content"] and "<before>" not in user["content"]
+            assert row["supplied"] == ["docs/validation-rules.md:3"]
+            assert row["supplied"][0] in user["content"]
+            assert row["status"] == "UNVERIFIED" and row["match"]
+            assert call.kwargs["options"]["seed"] == 42
+        client.client.chat.reset_mock()
+
+
+def test_invalid_single_reply_and_abstention(capsys):
+    client = Mock(model="mock", stop_reason="stop")
+    client.predict_single.side_effect = ["STOP or CHAT"] + ["UNKNOWN"] * 6
+    single_versions(client, 1)
+    output = capsys.readouterr()
+    assert "6 unknown | 1 invalid" in output.err
+    assert "1/7 correct" in output.err
 
 
 @pytest.mark.parametrize(

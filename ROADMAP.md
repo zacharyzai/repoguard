@@ -254,6 +254,33 @@ Next within 3A, isolate the cause of UNKNOWN by asking about one version at
 a time without a citation task. Check a visible guard and a missing helper first.
 Keep the default CLI unchanged until there is evidence of useful predictions.
 
+## Phase 3A · One version per request
+
+**Decision.** Keep the experiment in evaluations. Python supplies the same
+blank-input rule and records its location. Qwen gets one function version,
+three spaces and a one-word task. We use the shared original once per round
+and all six edited versions. D hides a helper. It is the only example where
+the intended response is UNKNOWN. The optional boundary prompt clarifies
+that reaching the chat call suffices regardless of its implementation.
+
+**Live evidence.** Local qwen2.5-coder:7b, seeds 42–44, temperature 0.1,
+8,192 context and a 192-token generation cap. Each prompt returned UNKNOWN
+21/21 times. Both matched 3/21 labels, all for D. Both got 0/18 visible
+outcomes correct, including 0/6 newly reachable chat calls. The model stopped
+normally. A supplied reference records Python's selection, not model agreement.
+Synthetic snippets stayed as text. Repeated seeds on seven related examples
+cannot establish general accuracy. Changing the input layout and response
+format together limits conclusions about the earlier citation task.
+
+**Trusted checks.** 55 tests passed including Inspector. Mock requests check
+the prompt, case separation, scoring, invalid answers and the distinction
+between justified uncertainty and a missed reachable call. Ruff and Git
+whitespace checks passed. Model outputs remain UNVERIFIED.
+
+**Next within 3A.** Try the direct call and the missing helper with a minimal
+code-only request to see whether the reference changes the prediction.
+Keep regular reviews unchanged until the model can distinguish them.
+
 ## Follow one review
 
 With the development environment installed and local Ollama running, try

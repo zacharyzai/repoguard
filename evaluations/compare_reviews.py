@@ -163,7 +163,7 @@ def score_outcomes(case: str, reply: str, refs: list[str]) -> dict:
     }
 
 
-def outcomes(client: OllamaClient, rounds: int) -> None:
+def blank_rule() -> tuple[str, list[str]]:
     # Hold the rule fixed, including for edits with no matching keywords.
     passages = [
         p for p in load_documents(ROOT)
@@ -172,7 +172,11 @@ def outcomes(client: OllamaClient, rounds: int) -> None:
     context = build_context(passages)
     if not context:
         raise ValueError("Missing blank-input rule or insufficient context budget")
-    refs = [p.reference for p in passages]
+    return context, [p.reference for p in passages]
+
+
+def outcomes(client: OllamaClient, rounds: int) -> None:
+    context, refs = blank_rule()
     counts = Counter()
     for case, (before, after) in (CASES | EXTRA).items():
         for trial in range(rounds):
@@ -201,13 +205,59 @@ def outcomes(client: OllamaClient, rounds: int) -> None:
     )
 
 
+def single_versions(
+    client: OllamaClient, rounds: int, *, boundary: bool = False
+) -> None:
+    context, refs = blank_rule()
+    versions = {"original": CASES["B"][0]}
+    versions.update({case: pair[1] for case, pair in (CASES | EXTRA).items()})
+    target = {"original": "STOP", **EXPECTED_AFTER}
+    counts = Counter()
+    for trial in range(rounds):
+        for case, source in versions.items():
+            start = perf_counter()
+            reply = client.predict_single(
+                source, NAME, context=context, seed=42 + trial, boundary=boundary
+            )
+            seconds = perf_counter() - start
+            label = reply.strip()
+            if label not in ("STOP", "CHAT", "UNKNOWN"):
+                label = "INVALID"
+            counts[label] += 1
+            counts["matches"] += label == target[case]
+            counts["detected"] += label == target[case] == "CHAT"
+            counts["bugs"] += target[case] == "CHAT"
+            print(json.dumps({
+                "case": case, "mode": "boundary" if boundary else "single",
+                "seed": 42 + trial,
+                "model": client.model, "seconds": round(seconds, 2),
+                "supplied": refs, "stop": client.stop_reason, "reply": reply,
+                "prediction": label, "expected": target[case],
+                "match": label == target[case], "status": "UNVERIFIED",
+            }), flush=True)
+    print(
+        f"{counts['matches']}/{rounds * len(versions)} correct predictions | "
+        f"{counts['detected']}/{counts['bugs']} expected chat calls identified | "
+        f"{counts['UNKNOWN']} unknown | {counts['INVALID']} invalid",
+        file=sys.stderr,
+    )
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--trace-rounds", type=int, choices=range(1, 11))
     group.add_argument("--verdict-rounds", type=int, choices=range(1, 11))
     group.add_argument("--outcome-rounds", type=int, choices=range(1, 11))
+    group.add_argument("--single-rounds", type=int, choices=range(1, 11))
+    group.add_argument("--boundary-rounds", type=int, choices=range(1, 11))
     args = parser.parse_args()
+    if args.single_rounds or args.boundary_rounds:
+        single_versions(
+            OllamaClient(timeout=300), args.single_rounds or args.boundary_rounds,
+            boundary=bool(args.boundary_rounds),
+        )
+        raise SystemExit
     if args.outcome_rounds:
         outcomes(OllamaClient(timeout=300), args.outcome_rounds)
         raise SystemExit
