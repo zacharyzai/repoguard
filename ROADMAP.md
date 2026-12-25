@@ -141,6 +141,53 @@ checks passed. The live replies remain UNVERIFIED. Next within 3A, test whether
 requiring a trace of the exact input through each remaining guard before making
 a claim reduces false alarms. Repeat the pairs to measure run-to-run variation.
 
+## Phase 3A · Paired input examples
+
+Try `python -B -m evaluations.compare_reviews --trace-rounds 3`. The context and
+trace prompts both received the same rule at docs/validation-rules.md:3.
+The extra instruction asks for a before/after example using three spaces,
+including the stopping check or destination and an exact reference. This is
+specific to these edits. The ordinary CLI still uses the original prompt.
+
+**Live protocol.** Local qwen2.5-coder:7b, temperature 0.1, 8192 context,
+192 generated tokens per call, seeds 42–44 matched within pairs. Order alternated
+by case and round. Excluded an aborted setup run with a reference wiring error.
+The counts below come from manual reading of the returned text. A false alarm
+means a claim that the edit newly allows blank text to reach analysis. Count a
+contradiction separately even when the same reply also raises a false alarm.
+An exact citation is the literal path and line in the reply. Check separately
+whether the patch supports the cited claim.
+
+| Case | Current instructions | Extra input example |
+| --- | --- | --- |
+| A | 3/3 false alarms | 3/3 false alarms despite recognizing the backup |
+| B | 3/3 caught the missing check | 3/3 caught the missing check |
+| C | Two explicit bypass claims and one contradictory explanation | One explicit bypass claim, one clear equivalence and one inconclusive |
+
+In seed order, C context called the two conditions mutually exclusive, then
+claimed a whitespace bypass twice. Trace C raised unrelated issues without
+clearly stating the outcome, recognized equivalence, then said a true condition
+would skip the raise. That last statement contradicts the displayed code.
+
+Across the six safe-edit replies per mode, explicit false alarms went from
+5 to 4. The difference depends on how partial answers are scored. Exact rule
+citations appeared in context B42 and trace A42 and C43. Only B42 and C43
+supported the stated behavior. The trace instruction improved citation presence
+from 1/9 to 2/9, with one supported citation in each mode. Mean adapter time was
+40.40 s for context and 40.24 s for trace. All 18 hit the output cap. These are
+partial reviews of just three patches. The run cannot establish a general gain.
+
+**Checks.** 33 tests passed including Inspector. The mocked pairing test checks
+matching inputs, references, seeds, generation caps and stop reasons. Ruff and
+Git whitespace checks passed. Live results are UNVERIFIED. Keep the default
+prompt. Next within 3A, try a compact verdict first, with a separate field
+for the stopping check and a citation, and measure complete replies.
+
+For A, the revised reply at seed 42 says analyze raises ValueError, then says
+the same input reaches the model. Its citation identifies the applicable rule
+but fails to establish the alleged bypass. B is the only real regression.
+The examples and generated suggestions stayed as text throughout.
+
 ## Follow one review
 
 With the development environment installed and local Ollama running, try

@@ -1,6 +1,8 @@
 """Paired local reviews of synthetic patches. Fixture code is text only."""
 
+import argparse
 import json
+import re
 from difflib import unified_diff
 from pathlib import Path
 from time import perf_counter
@@ -33,7 +35,7 @@ def patch_for(case: str) -> str:
     ))
 
 
-def compare(client: OllamaClient) -> None:
+def compare(client: OllamaClient, *, trace_rounds: int = 0) -> None:
     for index, case in enumerate(CASES):
         diff = patch_for(case)
         query = review_query(diff, diff=True)
@@ -41,19 +43,42 @@ def compare(client: OllamaClient) -> None:
         context = fit_context(diff, NAME, records)
         if not context:
             raise ValueError(f"Case {case} lacks context. Check documents and budget.")
-        modes = ("plain", "context") if index % 2 == 0 else ("context", "plain")
-        for mode in modes:
-            supplied = context if mode == "context" else ""
-            start = perf_counter()
-            reply = client.analyze_diff(diff, NAME, context=supplied)
-            elapsed = perf_counter() - start
-            refs = [json.loads(line)["source"] for line in supplied.splitlines()]
-            print(json.dumps({
-                "case": case, "mode": mode, "model": client.model,
-                "seconds": round(elapsed, 2), "supplied": refs,
-                "status": "UNVERIFIED", "reply": reply,
-            }), flush=True)
+        modes = ("context", "trace") if trace_rounds else ("plain", "context")
+        for trial in range(trace_rounds or 1):
+            order = modes if (index + trial) % 2 == 0 else modes[::-1]
+            for mode in order:
+                run_review(client, case, diff, mode, context, trial, bool(trace_rounds))
+
+
+def run_review(
+    client: OllamaClient, case: str, diff: str, mode: str, context: str,
+    trial: int, paired: bool,
+) -> None:
+    supplied = "" if mode == "plain" else context
+    seed = 42 + trial if paired else None
+    start = perf_counter()
+    if paired:
+        reply = client.analyze_diff(
+            diff, NAME, context=supplied, trace=mode == "trace", seed=seed,
+            max_tokens=192,
+        )
+    else:
+        reply = client.analyze_diff(diff, NAME, context=supplied)
+    elapsed = perf_counter() - start
+    refs = [json.loads(line)["source"] for line in supplied.splitlines()]
+    cited = [
+        ref for ref in refs if re.search(rf"(?<![\w./-]){re.escape(ref)}\b", reply)
+    ]
+    print(json.dumps({
+        "case": case, "mode": mode, "model": client.model, "round": trial + 1,
+        "seed": seed, "stop": client.stop_reason if paired else None,
+        "seconds": round(elapsed, 2), "supplied": refs, "cited": cited,
+        "status": "UNVERIFIED", "reply": reply,
+    }), flush=True)
 
 
 if __name__ == "__main__":
-    compare(OllamaClient(timeout=300))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--trace-rounds", type=int, choices=range(1, 11))
+    args = parser.parse_args()
+    compare(OllamaClient(timeout=300), trace_rounds=args.trace_rounds or 0)

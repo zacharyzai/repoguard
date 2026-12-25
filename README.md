@@ -221,3 +221,25 @@ separately. Check the reply itself for the exact rule citation. The supplied
 list shows what Python provided. Only a reading of the rule and diff can
 establish whether the claim follows. Seconds measure the adapter call including
 model loading and output generation. Compare the results in ROADMAP.md.
+
+### Compare the same references with two review instructions
+
+```sh
+.venv/bin/python -B -m evaluations.compare_reviews --trace-rounds 3
+```
+
+This optional local run makes 18 calls. Allow several minutes. Each pair gets
+the same patch, filename and retrieved records. The `context` review uses the
+existing instructions. The `trace` review adds a request for a short example
+showing which check stops three spaces or whether the input reaches the model.
+It also repeats the citation request. This tests the combined wording.
+The normal review command keeps its original instructions.
+
+The runner alternates which prompt goes first and uses matching seeds (42, 43,
+44). A seed sets the starting point for sampling. Each pair gets a fresh seed.
+Both modes use a 192-token output cap to keep repeated local runs manageable.
+When `stop` is `length`, only score explicit claims in the available text.
+Record missing conclusions as inconclusive. An omitted citation means the
+visible reply lacks it. Longer reviews may contain more information.
+The `cited` field matches supplied path and line strings in the response.
+Read the claim alongside the patch to check whether it is justified.
