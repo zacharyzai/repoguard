@@ -3,6 +3,8 @@
 import argparse
 import json
 import re
+import sys
+from collections import Counter
 from difflib import unified_diff
 from pathlib import Path
 from time import perf_counter
@@ -25,6 +27,17 @@ CASES = {
     "B": (HEADER + GUARD + DIRECT, HEADER + DIRECT),
     "C": (HEADER + GUARD + DIRECT, HEADER + GUARD.replace(
         "not code.strip()", 'code.strip() == ""'
+    ) + DIRECT),
+}
+
+
+EXTRA = {
+    "D": (HEADER + GUARD + DIRECT, HEADER + DELEGATE),
+    "E": (HEADER + GUARD + DIRECT, HEADER + GUARD.replace(
+        "not code.strip()", 'code == ""'
+    ) + DIRECT),
+    "F": (HEADER + GUARD + DIRECT, HEADER + GUARD.replace(
+        'raise ValueError("Empty source")', "return None"
     ) + DIRECT),
 }
 
@@ -107,12 +120,97 @@ def run_review(
     }), flush=True)
 
 
+EXPECTED_AFTER = {
+    "A": "STOP", "B": "CHAT", "C": "STOP",
+    "D": "UNKNOWN", "E": "CHAT", "F": "STOP",
+}
+
+
+def score_outcomes(case: str, reply: str, refs: list[str]) -> dict:
+    """Compare predictions with hand-labeled outcomes for three spaces only."""
+    raw = reply.strip()
+    if raw.startswith("```json\n") and raw.endswith("\n```"):
+        raw = raw[8:-4]
+    try:
+        fields = json.loads(raw)
+    except (ValueError, RecursionError):
+        fields = None
+    if not isinstance(fields, dict):
+        fields = {}
+    before, after = fields.get("before"), fields.get("after")
+    choices = ("STOP", "CHAT", "UNKNOWN")
+    valid = (
+        set(fields) == {"before", "after", "citation"}
+        and before in choices and after in choices
+        and isinstance(fields["citation"], str) and bool(fields["citation"].strip())
+    )
+    if not valid:
+        return {"complete": False, "comparison": "INVALID", "pair_match": False,
+                "citation_match": False}
+    if "UNKNOWN" in (before, after):
+        comparison = "INCONCLUSIVE"
+    elif before == after:
+        comparison = "UNCHANGED"
+    elif after == "CHAT":
+        comparison = "SUSPECTED_REGRESSION"
+    else:
+        comparison = "NEWLY_BLOCKED"
+    return {
+        "complete": True, "before": before, "after": after,
+        "comparison": comparison,
+        "pair_match": before == "STOP" and after == EXPECTED_AFTER[case],
+        "citation_match": fields["citation"] in refs,
+    }
+
+
+def outcomes(client: OllamaClient, rounds: int) -> None:
+    # Hold the rule fixed, including for edits with no matching keywords.
+    passages = [
+        p for p in load_documents(ROOT)
+        if p.reference == "docs/validation-rules.md:3" and "code.strip" in p.text
+    ]
+    context = build_context(passages)
+    if not context:
+        raise ValueError("Missing blank-input rule or insufficient context budget")
+    refs = [p.reference for p in passages]
+    counts = Counter()
+    for case, (before, after) in (CASES | EXTRA).items():
+        for trial in range(rounds):
+            start = perf_counter()
+            reply = client.predict_outcomes(
+                before, after, NAME, context=context, seed=42 + trial
+            )
+            elapsed = perf_counter() - start
+            score = score_outcomes(case, reply, refs)
+            counts[score["comparison"]] += 1
+            counts["matches"] += score["pair_match"]
+            counts["citations"] += score["citation_match"]
+            counts["total"] += 1
+            print(json.dumps({
+                "case": case, "model": client.model, "seed": 42 + trial,
+                "seconds": round(elapsed, 2), "reply": reply,
+                "stop": client.stop_reason, "status": "UNVERIFIED",
+                "supplied": refs, **score,
+            }), flush=True)
+    print(
+        f"{counts['total']} reviews | {counts['SUSPECTED_REGRESSION']} suspected "
+        f"regressions | {counts['INCONCLUSIVE']} inconclusive | "
+        f"{counts['INVALID']} invalid | {counts['matches']} matching pairs | "
+        f"{counts['citations']} matching citations",
+        file=sys.stderr,
+    )
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--trace-rounds", type=int, choices=range(1, 11))
     group.add_argument("--verdict-rounds", type=int, choices=range(1, 11))
+    group.add_argument("--outcome-rounds", type=int, choices=range(1, 11))
     args = parser.parse_args()
+    if args.outcome_rounds:
+        outcomes(OllamaClient(timeout=300), args.outcome_rounds)
+        raise SystemExit
     compare(
         OllamaClient(timeout=300), trace_rounds=args.trace_rounds or 0,
         verdict_rounds=args.verdict_rounds or 0,

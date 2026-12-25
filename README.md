@@ -266,3 +266,42 @@ Look for SAFE, the remaining check, the rule location and a before/after example
 
 The runner keeps the model output UNVERIFIED. The experiment only changes the
 optional comparison command. The examples stay as text.
+
+### Compare where three spaces go before and after an edit
+
+With local Ollama running, use the project root and virtual environment.
+
+```sh
+.venv/bin/python -B -m evaluations.compare_reviews --outcome-rounds 3
+```
+
+This optional experiment makes 18 calls. Each line of output is one JSON
+record. Pick one round for a quicker six-call check. The runner gives Qwen
+both versions as separate text blocks and the same blank-source requirement
+from docs/validation-rules.md:3. Check that rule before running in a modified
+checkout. Model requests use the configured host. Use a loopback address.
+
+Imagine deleting the only check in B. Before the edit, three spaces become
+an empty string when stripped, so the guard raises (`STOP`). After the edit,
+the input reaches the chat call (`CHAT`). Python compares those predictions
+and labels this transition `SUSPECTED_REGRESSION`. All findings stay UNVERIFIED.
+
+| Case | Edit | Expected after (all start at STOP) |
+| --- | --- | --- |
+| A | Remove a duplicate check and keep the backup | STOP |
+| B | Delete the only guard | CHAT |
+| C | Compare stripped text to the empty string | STOP |
+| D | Delegate to a helper whose body is missing | UNKNOWN |
+| E | Compare the original text to the empty string | CHAT |
+| F | Return early instead of raising | STOP |
+
+Python flags either UNKNOWN as INCONCLUSIVE. Equal known outcomes mean
+UNCHANGED for these three spaces only. CHAT to STOP means NEWLY_BLOCKED.
+For F the caller may care that the exception disappeared even though the
+input still stops. An invalid reply yields INVALID. The runner accepts a
+single JSON object, optionally wrapped in a JSON code fence.
+
+Read `complete` for valid fields, `pair_match` for both expected behaviors
+and `citation_match` for an exact reference. The hand-written answer key
+stays in Python. The runner never executes the example source. This small
+experiment leaves the normal CLI and the earlier comparison commands available.

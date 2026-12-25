@@ -223,6 +223,37 @@ independently of cutoff. Ruff and Git whitespace checks passed.
 (raises, reaches chat, or insufficient context) reduces abstentions. Keep
 the rule citation separate and compare with fresh examples before adoption.
 
+## Phase 3A · Predict the outcome before and after
+
+**Decision.** Keep this experiment separate from everyday reviews. Give Qwen
+two full versions as text and one fixed rule. Ask where three spaces go in
+each version. Python compares the answers and keeps all model findings
+UNVERIFIED. See the README for the six cases and command.
+
+**Live evidence.** Local qwen2.5-coder:7b, seeds 42–44, temperature 0.1,
+8,192 context and 192 output tokens. The initial pilot stopped because a
+return-only edit had no search hits. Another query picked up benchmark notes
+from README. The final run fixed the input to docs/validation-rules.md:3
+and clarified the requested fields. Only the final 18 calls count below.
+
+All 18 stopped normally and returned valid fields and the correct rule location.
+All 18 predicted UNKNOWN for both versions. Zero matched both expected outcomes.
+The model flagged neither deletion of the only guard (B) nor the weakened
+comparison (E) across six chances. In D the missing helper justifies UNKNOWN
+after the edit, while the visible original guard is sufficient to predict STOP.
+The old three cases and three new cases each yielded nine inconclusive pairs.
+There is no evidence of fewer abstentions. The previous verdict run used diffs
+and a different prompt, so these results cannot isolate the effect of wording.
+
+**Tests and limitations.** 53 tests passed with Inspector enabled. Ruff and Git
+whitespace checks passed. Mocked adapter checks cover all six cases, reference
+placement and scoring. Hand-labeled examples and deterministic comparisons
+establish how Python interprets replies. Source snippets were never executed.
+The counter summary was added during the run and checked separately with mocks.
+Next within 3A, isolate the cause of UNKNOWN by asking about one version at
+a time without a citation task. Check a visible guard and a missing helper first.
+Keep the default CLI unchanged until there is evidence of useful predictions.
+
 ## Follow one review
 
 With the development environment installed and local Ollama running, try

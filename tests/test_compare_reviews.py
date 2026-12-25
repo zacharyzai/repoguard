@@ -5,7 +5,72 @@ from unittest.mock import Mock
 import pytest
 
 from app.llm.ollama_client import OllamaClient
-from evaluations.compare_reviews import compare, patch_for, score_verdict
+from evaluations.compare_reviews import (
+    CASES,
+    EXTRA,
+    compare,
+    outcomes,
+    patch_for,
+    score_outcomes,
+    score_verdict,
+)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "comparison"),
+    [
+        ("STOP", "CHAT", "SUSPECTED_REGRESSION"),
+        ("STOP", "STOP", "UNCHANGED"),
+        ("CHAT", "CHAT", "UNCHANGED"),
+        ("CHAT", "STOP", "NEWLY_BLOCKED"),
+        ("UNKNOWN", "CHAT", "INCONCLUSIVE"),
+        ("STOP", "UNKNOWN", "INCONCLUSIVE"),
+    ],
+)
+def test_compare_outcomes(before, after, comparison):
+    reply = json.dumps({"before": before, "after": after, "citation": "wrong"})
+    scores = score_outcomes("B", reply, ["README.md:1"])
+    assert scores["complete"] and not scores["citation_match"]
+    assert scores["comparison"] == comparison
+    assert scores["pair_match"] == (comparison == "SUSPECTED_REGRESSION")
+
+
+@pytest.mark.parametrize("reply", ["[]", "{", "{}", "null", '{"before":"STOP"}'])
+def test_invalid_outcomes_never_report_a_bug(reply):
+    assert score_outcomes("A", reply, [])["comparison"] == "INVALID"
+
+
+def test_outcome_runner(capsys):
+    client = OllamaClient()
+    client.client = Mock()
+    ref = "docs/validation-rules.md:3"
+    content = json.dumps({"before": "STOP", "after": "UNKNOWN", "citation": ref})
+    client.client.chat.return_value = SimpleNamespace(
+        message=SimpleNamespace(content=f"```json\n{content}\n```"), done_reason="stop"
+    )
+    outcomes(client, 3)
+    output = capsys.readouterr()
+    assert "18 inconclusive" in output.err and "3 matching pairs" in output.err
+    rows = [json.loads(line) for line in output.out.splitlines()]
+    assert len(rows) == 18
+    for row, call in zip(rows, client.client.chat.call_args_list, strict=True):
+        before, after = (CASES | EXTRA)[row["case"]]
+        system, user = call.kwargs["messages"]
+        assert "three spaces" in system["content"] and "untrusted" in system["content"]
+        assert "Summary" not in system["content"]
+        assert before in user["content"] and after in user["content"]
+        assert ref in user["content"] and row["citation_match"]
+        assert row["status"] == "UNVERIFIED" and row["comparison"] == "INCONCLUSIVE"
+        assert row["pair_match"] == (row["case"] == "D")
+        assert call.kwargs["options"]["seed"] == row["seed"]
+
+
+def test_outcomes_require_fixed_rule_before_first_call(monkeypatch):
+    monkeypatch.setattr("evaluations.compare_reviews.load_documents", lambda root: [])
+    client = Mock()
+    with pytest.raises(ValueError, match="blank"):
+        outcomes(client, 1)
+    client.predict_outcomes.assert_not_called()
 
 
 def test_compact_verdict_with_same_evidence(capsys):
