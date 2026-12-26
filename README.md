@@ -177,6 +177,72 @@ Use `--structure` to group Python paths by folder. If an edit to
 `test_main.py`. The tree shows where to look. Use the read command with
 `tests/test_main.py` to see which cases it actually covers.
 
+## Validate a whole-file review
+
+With the development environment installed and local Ollama running, try
+
+```sh
+.venv/bin/python -B -m app.main --validate examples/buggy_code.py
+```
+
+If Qwen spots the zero divisor on line 2, look for its ID in `findings` and
+the same `finding_id` in `validation`. A clean F821 scan leaves division
+**Suspected**. F821 checks undefined names. Only matching the exact name and
+line verifies that specific static diagnostic. A model may miss the bug entirely.
+An empty findings array means there were no candidates to check.
+
+### Architecture and evidence
+
+The CLI reads one permitted snapshot via the existing source reader. Optional
+`--context` adds documentation to local Ollama. The adapter requests JSON.
+`app/validation.py` rejects unexpected fields, assigns IDs, hashes the reviewed
+UTF-8 text and validates narrow predicates. The model supplies no execution
+settings. Ruff gets source on stdin with isolated configuration and no fixes.
+Install Ruff into the same trusted virtual environment as RepoGuard.
+This path supports whole files. The default CLI, diff review and dashboard
+continue to show unverified prose.
+
+Each result points to `methods` for arguments, time limits, exit codes and
+captured output when available. Source bytes travel via stdin and are identified
+by SHA-256. Treat local reports as private since diagnostics can quote source.
+The status applies to the stated scope only. Model explanations, repairs and
+predictions about other inputs remain unverified.
+
+| Status | Evidence |
+| --- | --- |
+| Verified | Exact F821 match or a successful isolated observation of the exception |
+| Suspected | Unsupported claim or pending approval |
+| Not reproduced | No matching diagnostic or the approved call returned normally |
+| Inconclusive | Invalid source, mismatched approval, unsupported scenario or ambiguous observation |
+| Validation failed | Missing tool, timeout, broken protocol, pytest error or cleanup failure |
+
+### Approved pytest scenario
+
+Review the source and digest first. Only if you approve this specific run,
+supply the report's digest and the full image ID of a trusted, secret-free,
+already installed Linux Python image containing pytest. Use a local Docker
+daemon with default isolation and enforced resource limits.
+
+```sh
+.venv/bin/python -B -m app.main --validate examples/buggy_code.py \
+  --approve-division "$REVIEWED_SHA256" --pytest-image "$TRUSTED_IMAGE_ID"
+```
+
+This makes a fresh review and checks the digest against the new snapshot.
+The only supported runtime case is a two-line buggy_function(x) returning
+x divided by one literal digit, with optional trailing comment. A fixed project
+pytest probe calls it with 10. Both a normal return and ZeroDivisionError are
+valid observations. A generic passing test alone proves neither.
+
+`app/validation_runner.py` feeds the approved text into a disposable non-root
+container over stdin. It uses a read-only root, 16 MiB temporary workspace,
+no host mounts, no network, no added credentials, no capabilities, 0.5 CPU,
+256 MiB memory, 32 processes and a 15-second start/attach deadline with forced
+removal. Docker and the image are trusted dependencies. There is no automatic
+pull or host fallback. Check cleanup errors if the daemon becomes unreachable.
+Reviewed project test discovery, generated tests, fixes and shell commands
+are excluded. Trusted RepoGuard development checks below run separately.
+
 ## Tests
 
 ```bash

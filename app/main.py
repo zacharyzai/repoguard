@@ -74,6 +74,17 @@ def main() -> None:
     """Analyze one Python file with the configured local Ollama model."""
     parser = argparse.ArgumentParser(description=main.__doc__)
     parser.add_argument("--diff", action="store_true", help="Review changes since HEAD")
+    parser.add_argument(
+        "--validate", action="store_true", help="Check structured findings"
+    )
+    parser.add_argument(
+        "--approve-division",
+        metavar="SHA256",
+        help="Approve isolated buggy_function(10) scenario for this digest",
+    )
+    parser.add_argument(
+        "--pytest-image", help="Trusted local Docker image ID (sha256:...)"
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--context", action="store_true", help="Include local references")
     mode.add_argument("--retrieve", action="store_true", help="Preview references")
@@ -82,6 +93,13 @@ def main() -> None:
     file_path = args.file_path
 
     try:
+        if args.validate and (args.diff or args.retrieve):
+            raise ValueError("Validation requires a whole file without --retrieve")
+        if args.approve_division or args.pytest_image:
+            if not (args.validate and args.approve_division and args.pytest_image):
+                raise ValueError(
+                    "Use --validate, --approve-division and --pytest-image together"
+                )
         if not file_path.exists():
             raise ValueError(f"File not found: {file_path}")
         code = review_source(file_path, diff=args.diff)
@@ -101,6 +119,19 @@ def main() -> None:
                 return
             options["context"] = context
         client = OllamaClient()
+        if args.validate:
+            from app.validation import validate
+
+            reply = client.structured_findings(code, str(file_path), **options)
+            report = validate(
+                code,
+                str(file_path),
+                reply,
+                approval=args.approve_division,
+                image=args.pytest_image,
+            )
+            print(json.dumps(report, indent=2))
+            return
         if args.diff:
             findings = client.analyze_diff(code, source_name=str(file_path), **options)
             print("AI Change Review Findings:")

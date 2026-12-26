@@ -1,7 +1,34 @@
 # RepoGuard AI learning roadmap
 
-**Active milestone · Local review dashboard.** The user brought this UI forward
-from Phase 5. Further prompt experiments are paused.
+**Active milestone · Phase 4, deterministic validation.** The local review
+dashboard was brought forward from Phase 5. Further prompt experiments are paused.
+
+## Phase 4 · Evidence linked to individual findings
+
+**Decision.** Opt in via `--validate` on whole files. MCP supplies a source
+snapshot. The Ollama adapter returns structured candidates. Python owns IDs,
+source digest, tool selection, permission checks, evidence and statuses. See
+the README architecture and approval instructions. Keep the dashboard and
+ordinary reviews unverified. Generated fixes and tests have no execution path.
+
+**Live evidence.** Local Qwen identified line 2 of examples/buggy_code.py as
+possible division by zero and supplied x as its symbol. Ruff returned exit 0
+and no F821 diagnostics. The result stayed Suspected without approval. This
+motivated accepting the operand x alongside the function name within the fixed
+two-line scenario. Ruff checks in the trusted suite independently confirmed
+an undefined name and rejected a mismatched location, identifier and defined
+name. The Docker daemon was unavailable. No live isolated run was established.
+
+**Checks and limits.** 96 trusted tests passed with Inspector enabled. Ruff and
+Git whitespace checks passed. Mock container tests cover success, normal return,
+invalid evidence, timeout, launch and cleanup failures. They establish command
+construction and scoring only. Static matches cannot validate explanations or
+fixes. Runtime support covers one function shape and one input. No arbitrary
+reviewed tests run on the host. The remaining question is whether the approved
+local runtime enforces the intended limits and reliably records both outcomes.
+Next within Phase 4, use an explicitly approved disposable environment to
+exercise the fixed zero and nonzero scenarios and inspect teardown and isolation.
+
 Phase 1 implementation and smoke test are complete.
 
 ## How repository inspection works
