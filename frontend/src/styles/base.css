@@ -1,0 +1,109 @@
+:root {
+  --ink: #172e2b;
+  --muted: #60726f;
+  --edge: #dae3df;
+  --green: #096e54;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  background: #f4f7f5;
+  font:
+    15px -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+.wrap {
+  width: min(1200px, 92%);
+  margin: auto;
+}
+header {
+  background: white;
+  border-bottom: 1px solid var(--edge);
+}
+.bar,
+.brand,
+.repo,
+.local,
+.toolbar,
+.picker,
+.panelhead,
+.toggle,
+.model,
+footer,
+button,
+.modes {
+  display: flex;
+  align-items: center;
+}
+.bar {
+  height: 72px;
+  gap: 23px;
+}
+.brand {
+  font-size: 22px;
+  font-weight: 730;
+  letter-spacing: -0.9px;
+  gap: 9px;
+}
+svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.sprites {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.brand svg {
+  background: var(--green);
+  color: white;
+  border-radius: 10px;
+  padding: 6px;
+  width: 34px;
+  height: 34px;
+}
+.repo {
+  border-left: 1px solid var(--edge);
+  gap: 9px;
+  padding-left: 22px;
+  font-size: 14px;
+  color: var(--muted);
+  min-width: 0;
+}
+.repo b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.local {
+  margin-left: auto;
+  gap: 9px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: #43635b;
+}
+.local i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #19a67b;
+  box-shadow: 0 0 0 4px #e5f7ee;
+}
+h1 {
+  margin: 41px 0 8px;
+  letter-spacing: -1.35px;
+  font-size: 34px;
+}
+p {
+  line-height: 1.6;
+  margin: 0;
+  color: var(--muted);
+}

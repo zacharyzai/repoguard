@@ -1,0 +1,67 @@
+@media (max-width: 800px) {
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .picker {
+    flex-basis: 100%;
+  }
+  .bar {
+    gap: 13px;
+    height: 60px;
+  }
+  .repo {
+    padding-left: 12px;
+  }
+  .brand {
+    font-size: 19px;
+  }
+  h1 {
+    font-size: 29px;
+    margin-top: 25px;
+  }
+  .panelhead {
+    padding: 0 14px;
+  }
+  #run {
+    flex: 1;
+    min-width: 0;
+    padding: 0 10px;
+  }
+  .modes button {
+    padding: 0 10px;
+  }
+  .results {
+    min-height: 370px;
+  }
+  .local {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 540px) {
+  .toggle {
+    gap: 5px;
+    font-size: 11px;
+  }
+  .panelhead {
+    gap: 7px;
+  }
+  .panelhead h2 {
+    font-size: 14px;
+  }
+  #source {
+    height: 225px;
+  }
+}
+@media (max-width: 415px) {
+  #run {
+    flex-basis: 100%;
+  }
+  .modes {
+    flex: 1;
+  }
+  .modes button {
+    flex: 1;
+  }
+}

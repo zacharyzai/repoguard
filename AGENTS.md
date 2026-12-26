@@ -36,6 +36,11 @@ establish through the example. Skip interview questions and exercises.
 git diff --check
 ```
 
+For dashboard work, edit the Vue files under `frontend/src/`. Run
+`npm --prefix frontend ci` once after checkout or dependency changes.
+Run `npm --prefix frontend test` and `npm --prefix frontend run build` before
+checking the page served by Python. Treat `app/web/dist/` as generated output.
+
 After each milestone update ROADMAP.md with the decision, evidence, limitations,
 open questions and next implementation step. Record live results separately from mocks.
 

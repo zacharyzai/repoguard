@@ -1,0 +1,21 @@
+{
+  "name": "repoguard-dashboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite build --watch",
+    "test": "node --test tests/*.test.js",
+    "format": "prettier --write src tests index.html vite.config.js"
+  },
+  "dependencies": {
+    "bootstrap": "5.3.8",
+    "pinia": "4.0.2",
+    "vue": "3.5.35"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.0.7",
+    "prettier": "3.6.2",
+    "vite": "7.3.6"
+  }
+}

@@ -325,6 +325,36 @@ The original source is not archived. Changing ports or moving a checkout changes
 the key. Stored reviews cannot establish whether a fix works. Next, decide
 whether users need a way to mark individual findings for follow-up.
 
+## Dashboard · Vue and Pinia migration
+
+**Decision.** Keep the two-column review screen, local Python API and browser
+history format. Move editable JavaScript, Vue components, Pinia stores, styles
+and tests to frontend/. Vite builds the three assets Python serves. Bootstrap
+handles responsive columns and utilities. Explanations under the scope buttons
+describe the difference between a full review and a Git diff. Developer notes
+in frontend/README.md follow the division-by-zero example from file selection
+to model response and optional save.
+
+**Live checks.** Chrome loaded the built page from Python, selected the example
+and showed its two lines. A clean Git diff disabled review. Editing the dashboard
+server showed highlighted additions and deletions. The references switch found
+README passages for app/config.py. The layout stacked at 375 pixels. No live
+inference or model evaluation was needed for this interface change.
+
+**Simulated replies.** Chrome with a mocked review showed a pre-migration record
+beside the current report, escaped script tags, restored an explicit save after
+reload, downloaded Markdown and cleared the report on a new selection. Three
+Node tests cover review state, denied reads, clean diffs and local history.
+All 59 Python checks passed with Inspector enabled, including the asset routes
+and original loopback access policy. A clean npm install, Vite build, three
+frontend tests, Ruff and Git whitespace checks passed.
+
+**Limits and next step.** A fresh checkout needs npm ci and a build before
+starting the dashboard. The watcher requires a browser refresh. The source
+viewer highlights common Python tokens and does not parse the language fully.
+Saved reports remain browser-specific. Next, decide whether to let a developer
+mark a finding for follow-up across reviews. Model experiments remain paused.
+
 ## Follow one review
 
 With the development environment installed and local Ollama running, try

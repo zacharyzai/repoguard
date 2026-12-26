@@ -27,6 +27,19 @@ def test_local_server_checks_origin_and_host(repo):
             assert workspace["files"] == ["example.py"]
             assert len(workspace["workspace"]) == 64
             assert str(repo) not in workspace["workspace"]
+            for path in ("/", "/dashboard.js", "/style.css"):
+                conn.request("GET", path)
+                response = conn.getresponse()
+                body = response.read()
+                if response.status == 503:
+                    assert b"npm run build" in body
+                else:
+                    assert response.status == 200 and body
+                    assert "default-src 'self'" in response.getheader(
+                        "Content-Security-Policy"
+                    )
+            conn.request("GET", "/../frontend/src/main.js")
+            assert conn.getresponse().status == 404
             conn.request("GET", "/", headers={"Host": "outside.test"})
             assert conn.getresponse().status == 403
             conn.request("POST", "/api/review", "{}", {

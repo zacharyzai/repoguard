@@ -1,0 +1,31 @@
+// Retain the original dashboard's key and record format across upgrades.
+function key(workspace) {
+  if (!workspace) throw new Error("No workspace selected.");
+  return "repoguard:v1:" + workspace;
+}
+
+function validReview(row) {
+  return (
+    row &&
+    ["id", "path", "model", "findings", "snapshot"].every(
+      (field) => typeof row[field] === "string",
+    ) &&
+    Number.isFinite(row.time) &&
+    typeof row.diff === "boolean" &&
+    Array.isArray(row.paths) &&
+    row.paths.every((path) => typeof path === "string")
+  );
+}
+
+export function readHistory(workspace) {
+  const rows = JSON.parse(localStorage.getItem(key(workspace)) || "[]");
+  if (!Array.isArray(rows) || !rows.every(validReview)) {
+    throw new Error("Invalid saved reviews.");
+  }
+  return rows;
+}
+
+export function writeHistory(workspace, rows) {
+  if (rows.length) localStorage.setItem(key(workspace), JSON.stringify(rows));
+  else localStorage.removeItem(key(workspace));
+}

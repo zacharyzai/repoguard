@@ -99,7 +99,12 @@ def make_server(root: Path, port: int) -> ThreadingHTTPServer:
                 return self.respond({"error": "Local access only"}, 403)
             if self.path in ASSETS:
                 name, mime = ASSETS[self.path]
-                asset = Path(__file__).parent / "web" / name
+                asset = Path(__file__).parent / "web" / "dist" / name
+                if not asset.is_file():
+                    return self.send(
+                        b"Build first: cd frontend && npm ci && npm run build",
+                        "text/plain", 503,
+                    )
                 return self.send(asset.read_bytes(), mime)
             if self.path == "/api/files":
                 return self.respond({

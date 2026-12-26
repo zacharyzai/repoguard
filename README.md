@@ -22,9 +22,28 @@ ollama pull qwen2.5-coder:7b
 From the installed project root, start the dashboard and open
 [RepoGuard in your browser](http://127.0.0.1:8765/).
 
+**First time only**, install Node.js 22.12+ and build the Vue dashboard.
+Run these commands in the project root where you see `pyproject.toml`.
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run build
+```
+
+**Every time you want to start the dashboard**, run this in the project root.
+Keep the terminal open. You can preview files before starting Ollama.
+
 ```sh
 .venv/bin/python -B -m app.dashboard
 ```
+
+Open http://127.0.0.1:8765/ and click **Run review** with Ollama running.
+Stop the dashboard with **Ctrl+C** in that terminal. The same server handles
+the web page and the local API. All JavaScript, Bootstrap styles and icons
+are served locally. The CLI works independently of the frontend build.
+
+For a guide to the folders and a walkthrough of a file selection, see
+[the frontend guide](frontend/README.md).
 
 1. Choose a Python file. Start with `examples/buggy_code.py` to see division by
    zero. Choose **Git diff** to inspect edits since HEAD or **Whole file** for

@@ -25,6 +25,7 @@ repoguard-dashboard = "app.dashboard:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["app"]
+artifacts = ["app/web/dist/**"]
 
 [tool.pytest.ini_options]
 addopts = "-ra"
