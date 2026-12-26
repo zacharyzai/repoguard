@@ -16,13 +16,160 @@ abstained or failed validation.
 | Retrieval | Real local loader and ranker, frozen Markdown and hand labels. Ollama off. | Returned passages covered labeled lines. |
 | Patch review | Historical live local Qwen runs on small synthetic edits. Manual reading for prose, field checks for JSON. | The specific response met a label under its protocol. |
 | Dashboard walkthrough | Live Chrome, Python, MCP, local Ollama and a separate CLI request with real Ruff. | One traceable example of disagreeing suggestions and a narrow static match. |
-| Runtime boundary | Simulated Docker responses and errors. The local daemon was unavailable. | The runner requested the tested flags and handled the simulated observations. Isolation and teardown still require a live check. |
+| Runtime boundary | Two approved Docker runs with the real fixed pytest harness. Failure cases used simulated responses. | Both expected markers appeared and both containers were removed. This covers one function shape and one argument. |
 
 The Python suite includes real Git and MCP subprocesses and Ruff against inert
 fixture text. Mocks replace model calls in request and UI tests and simulate
 runner outcomes, including timeouts. Browser store tests exercise saved reports,
 preview changes and failures. No generated fix or proposed test contributed to
 the counts. Review examples remained text.
+
+## Phase 4 isolation audit
+
+**Live comparison complete for the approved pair.** The developer approved
+each reviewed digest once for input 10 on the immutable image below. We called
+the existing runner directly with that approval and inspected Docker around
+its calls. No inference, generated test or repair was involved. Each source
+went over stdin to its own container. The host read the test literal as text.
+
+| Divisor | Exact stdout marker | Runner decision | Container lifetime | Runner wall time |
+| --- | --- | --- | ---: | ---: |
+| 0 | `OBSERVED_ZERO_DIVISION` | Verified | 0.407 s | 0.640 s |
+| 2 | `OBSERVED_NORMAL_RETURN` | Not reproduced | 0.463 s | 0.689 s |
+
+Each emitted one marker and pytest reported one passing test. The probe catches
+the exception intentionally. Docker reported exited state, exit 0 and no OOM
+kill for both. Docker timestamps measure container lifetime. Monotonic wall
+time spans creation through removal including audit inspections. Each forced
+removal with volumes exited 0. Independent post-removal inspection returned
+“No such container” for each full ID.
+
+- Zero divisor: `2cb11b8df8d65219f387052c4746bbe75ff1ca2f2b6431837094b2bb109d7ccf`
+- Nonzero control: `6bee539e4ad22bc5bf5c53dc5f93b753eb1d715393171401d2d2a7ab2028a0b9`
+
+**Image and preflight.**
+Docker Desktop responded on the fixed socket. Built `repoguard-validation:phase4`
+from the official Python 3.12 slim Bookworm image and pinned pytest dependencies
+using a Dockerfile on stdin without a repository build context. The local image
+ID is `sha256:5caa934326e4609797111722804e06db6b07f09e49da5ff070319c32d3aa432b`.
+The image declared no volumes. A trusted environment-only probe with the runner's
+restrictions imported pytest 8.4.2 on Python 3.12 and exited 0. It received
+neither fixture. It observed no IPv4 routes, no Docker socket or secrets mount,
+a read-only root, 16 MiB restricted temporary storage and UID/GID 65534. All
+capability sets were empty, seccomp filtering and no-new-privileges were active,
+and cgroups showed half a CPU, 256 MiB RAM, zero swap and 32 PIDs.
+The preflight examined the environment independently of the two runtime tests.
+
+**Blocked before execution · revision e3c4151.** The host had Docker Desktop
+installed and Docker CLI 29.7.2 on macOS arm64. `docker desktop status` could
+not reach Desktop. The active desktop-linux context's user socket was missing.
+The [runner](../app/validation_runner.py) explicitly uses
+`unix:///var/run/docker.sock`. That symlink pointed at the same missing socket.
+Both the ordinary client and a check with the runner's restricted environment
+failed with “no such file or directory”. No server version or image inventory
+could be established. The CLI is installed. No local daemon was reachable.
+No fixture, fix or generated test ran. No image was pulled or container created.
+
+### Inputs and observations
+
+Digests below were computed offline from data. They identify candidates only.
+A digest in this document grants no permission.
+
+| Input | SHA-256 of reviewed UTF-8 | Live observation |
+| --- | --- | --- |
+| [Division by zero test literal](../tests/test_validation.py#L13), including the final newline | `1f2d430523c02a4dbf7efc61a3fd6609bb53fcbebe91b53df6c8ea9c9093107a` | Verified, exception observed |
+| [Commented example](../examples/buggy_code.py), no final newline | `78fafa156d941447a421e08d7b905e9f59d06c8ff41803ee24b1d65a3c5a4c67` | Distinct source, outside this attempted pair |
+| [Nonzero control](../tests/fixtures/validation/division_control.txt), final newline included | `dab30db775bba34dc9f12ad10cc1983b606bff1c29b6455ac93fd619b695eade` | Not reproduced, normal return |
+
+The 40-byte sources differ only in the divisor digit. Both SHA-256 values
+were recomputed before creation and checked against the actual stdin bytes
+before each start. The original Git diff example uses a different function
+name and stayed outside this run.
+
+### Isolation requested versus observed
+
+The audit checked Docker metadata after creation and before sending either
+input. Both containers used the approved ID. The independent environment probe
+above sampled effective runtime settings with the same restrictions.
+
+| Boundary | Observed on both container configurations | Limits of the check |
+| --- | --- | --- |
+| Network | Network mode none | Preflight saw no IPv4 routes. Loopback and inactive virtual interfaces existed. No external traffic was attempted. |
+| Filesystem | Read-only root, no host binds, 16 MiB temporary workspace with noexec, nosuid and nodev | Docker also provides system mounts, including shared memory. No checkout mount was needed. |
+| Secrets | Only allowlisted image and pytest environment names, no credential or socket mounts | No host secrets were supplied. The image and daemon remain trusted dependencies. The audit did not scan every layer for embedded secrets. |
+| Privileges | UID/GID 65534, unprivileged, all capabilities dropped, no new privileges | The separate probe observed empty capability sets and active seccomp filtering. |
+| Resources | 0.5 CPU, 256 MiB memory, memory plus swap capped at 256 MiB, 32 PIDs | Preflight confirmed cgroup values. The 15-second attached client deadline was never reached live. |
+| Cleanup | Both containers removed and independently confirmed absent | No live daemon outage or removal failure was induced. |
+
+Pre-start checks, elapsed time, exited-state verification and post-removal
+lookups were external audit steps. The ordinary runner checks the digest, shape,
+image ID format, tool returns, exit code, marker and removal command. It trusts
+the local daemon to enforce flags. A creation timeout or malformed ID can
+prevent targeted removal. A failed removal may leave resources behind even
+when validation fails closed. These observations cover only the approved
+pair on this host. Any repeat needs new approval.
+
+### Failure checks without Docker
+
+The trusted [validation tests](../tests/test_validation.py) use simulated Docker
+results. I also replaced the Docker call in memory for a fault-injection pass.
+The runner received inert text and synthetic tool responses. These checks
+exercise control flow and reporting only.
+
+| Simulated event | Observed runner behavior |
+| --- | --- |
+| Missing or mismatched digest | Inconclusive, zero Docker calls. The higher-level CLI leaves an unapproved finding suspected. |
+| Create timeout or nonzero exit | Validation failed. No usable container ID for removal. |
+| Start failed even with a success marker, or attached process timed out | Validation failed. Removal requested. |
+| Simulated missing pytest, nonzero pytest exit with a marker, or failed state inspection | Validation failed. Removal requested. |
+| Removal failed or timed out after a positive marker and exit 0 | Validation failed. The previous observation lost verification. |
+
+For input 10, the test catches division by zero intentionally. Both a caught
+exception and a clean return should allow pytest to exit 0. The first requires
+exactly `OBSERVED_ZERO_DIVISION` for Verified. The control requires
+`OBSERVED_NORMAL_RETURN` for Not reproduced. Neither observation establishes
+the numerical result of the control. Missing or conflicting observations
+remain inconclusive. The [dashboard example](demo.md) uses static evidence only.
+
+### Local setup and approval gates
+
+1. Start Docker Desktop on this Mac with `open -a Docker`. Wait for the engine
+   to finish starting. Verify both client and server output on the runner's socket.
+
+   ```sh
+   docker desktop status
+   docker --host unix:///var/run/docker.sock version
+   docker --host unix:///var/run/docker.sock info --format '{{.ServerVersion}}'
+   ```
+
+   If the user socket works but the fixed path does not, enable Docker Desktop's
+   default Docker socket setting and restart Desktop. Changing the active context
+   alone cannot redirect this runner. Keep socket permissions restricted.
+
+2. Use an existing trusted, secret-free local Linux arm64 image containing
+   `python` and `pytest` available to the non-root user. If one is missing,
+   provision it separately from trusted local artifacts before the audit. Check
+   provenance and image configuration privately, including declared volumes.
+   Record only the immutable ID. The following commands inspect metadata only.
+
+   ```sh
+   docker --host unix:///var/run/docker.sock image ls --no-trunc
+   docker --host unix:///var/run/docker.sock image inspect "$LOCAL_IMAGE" \
+     --format '{{.Id}} {{.Os}}/{{.Architecture}} {{json .Config.Volumes}}'
+   ```
+
+3. Select the exact existing failing text and obtain the matching, previously
+   reviewed nonzero control. Inspect the two source snapshots and the fixed test.
+   Obtain explicit approval for **each** digest, input 10 and the selected
+   immutable image. The CLI requires `--validate`, `--approve-division` and
+   `--pytest-image` together. Review [the approval procedure](architecture.md#approved-runtime-check).
+   A model suggestion or an automatically computed hash cannot supply consent.
+4. Before submitting either source, independently check the approved image and
+   isolation settings with a trusted preflight. Stop if enforcement cannot be
+   evidenced. For each approved run record the digest, immutable image ID,
+   effective limits, start and end times, observation, exit status, container ID,
+   removal outcome and independent absence check. Keep secrets out of the record.
+   There is no fallback to executing the source on the host.
 
 ## Offline document search
 

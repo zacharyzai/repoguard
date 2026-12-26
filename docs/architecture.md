@@ -149,8 +149,10 @@ cannot distinguish them.
 
 **Prerequisites:** a trusted local Docker daemon on the fixed Unix socket and
 an already installed, trusted Linux image with Python and pytest, free of secrets.
-The initial environment had no running daemon. Isolation and teardown have
-mock coverage. Treat live enforcement as pending.
+The [live audit](evaluation.md#phase-4-isolation-audit) checked two approved
+fixtures in separate containers and verified removal by ID. The auditor inspected
+configuration before starting each process. These extra checks are external
+to the runner. Startup, timeout and cleanup faults used simulated responses.
 
 First inspect the whole-file report and the function. If you explicitly approve
 the run, set the two variables to the digest you reviewed and the immutable

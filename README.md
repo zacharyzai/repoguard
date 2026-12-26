@@ -175,11 +175,11 @@ other projects or an improvement from adding documentation.
 - Python only. A diff can omit a helper, a keyword search can miss a rule,
   and a real citation can accompany an incorrect explanation.
 - Static verification covers a narrow F821 match. The division probe needs
-  explicit approval and a trusted local image. Its container protocol has mock
-  coverage only. [Execution boundary and approval](docs/architecture.md#approved-runtime-check).
+  explicit approval and a trusted local image. [Two live runs](docs/evaluation.md#phase-4-isolation-audit)
+  distinguished the zero divisor from the clean control for input 10.
+  [Execution boundary and approval](docs/architecture.md#approved-runtime-check).
 - Visible Git-ignored files and approved Markdown may contain secrets. Review
   only material you intend to share with the configured endpoint. Saved browser
   reports can contain private source. An untrusted prompt can still mislead Qwen.
-- [Next in validation](ROADMAP.md): check the isolated runner with approved
-  positive and negative controls, then evaluate new inputs on separate projects.
-  Generated patches and tests stay outside the execution path.
+- [Next in validation](ROADMAP.md): assess how to retain independent isolation
+  and cleanup evidence. Generated patches and tests stay outside the execution path.

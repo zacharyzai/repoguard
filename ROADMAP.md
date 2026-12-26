@@ -1,8 +1,8 @@
 # RepoGuard AI roadmap
 
-**Current work: Phase 4 · deterministic validation.** The CLI can link narrow
-checks to model findings. The first live milestone is a repeatable, approved
-container run with both a failing example and a clean control.
+**Phase 4 · isolation milestone completed for the approved pair.** The fixed
+pytest probe distinguished a zero divisor from a nonzero control in two
+disposable containers. The result applies only to the approved input and image.
 
 [Architecture](docs/architecture.md) · [Measurements](docs/evaluation.md) ·
 [Historical decisions and run notes](docs/engineering-log.md)
@@ -16,9 +16,33 @@ container run with both a failing example and a clean control.
 | 3A · Retrieval | Opt-in keyword search over seven approved paths with physical line ranges | On 30 development queries, precision@3 was 0.411 and recall@3 was 0.983. Independent projects remain unmeasured. |
 | 3A · Review experiments | Paired prompts, labeled inputs, strict scoring and separate citation checks | All 18 answers in the six-edit prompt comparison were inconclusive or invalid. Keep the ordinary review prompt. |
 | Dashboard · delivered early | Local Vue preview, diff, reference selection and saved reports | Saved history lives in the browser. The dashboard presents unverified prose. |
-| 4 · Validation | Opt-in whole-file JSON, exact Ruff F821 matching and one approval-gated pytest probe | Real Ruff checks and a local model review exercised static validation. Container behavior was simulated in tests. |
+| 4 · Validation | Whole-file JSON, exact Ruff F821 matching and one approval-gated pytest probe | Real Ruff checks and two live Docker runs. Fault handling was tested with simulated responses. |
 
-## Next within Phase 4
+## Phase 4 isolation result
+
+After Docker Desktop started, the fixed socket responded. The developer
+approved the exact source digests and local image ID for one run each. The
+[control](tests/fixtures/validation/division_control.txt) changes only the
+divisor digit in the [test literal](tests/test_validation.py#L13).
+
+| Input | Observation | Wall time including removal |
+| --- | --- | ---: |
+| 10 divided by 0 | ZeroDivisionError, verified | 0.640 s |
+| 10 divided by 2 | Normal return, exception not reproduced | 0.689 s |
+
+Each container exited 0 and a separate lookup confirmed its removal.
+The [audit](docs/evaluation.md#phase-4-isolation-audit) records image identity,
+digests, markers, effective limits and the distinction between the external
+audit and the built-in checks. A normal return alone cannot establish that the
+quotient was correct.
+
+**Offline evidence.** Missing and stale approvals made zero Docker calls.
+Simulated creation, startup, dependency, timeout, inspection and cleanup
+failures all returned Validation failed. The trusted suite passed 96 Python
+checks with Inspector and three frontend tests. The frontend build, Ruff
+and Git whitespace checks passed.
+
+## Remaining questions within Phase 4
 
 The [live walkthrough](docs/demo.md) follows a name change from a dashboard
 diff to a separate CLI report. Qwen cited the intended rule and overlooked a
@@ -28,15 +52,11 @@ from the older hand-labeled runs. The fixed retrieval corpus protects benchmark
 labels when docs change. Recheck live prompt references after editing this
 project's README or architecture guide.
 
-1. **Exercise the isolation boundary.** With explicit approval and a trusted
-   local image, compare the approved two-line division fixture with a nonzero
-   control. Record image ID, source digest, observed output, resource limits and
-   removal. Check that a stale digest prevents startup. The last local check
-   found the Docker daemon unavailable.
-2. **Check what the evidence proves.** Compare the two reports for input 10.
-   Require a successful process and the expected observation. A timeout, missing
-   dependency or cleanup error must remain a failure. Decide whether the single
-   input is useful enough to justify another narrowly reviewed scenario.
+1. Decide how to retain per-run configuration, timing and removal evidence
+   before relying on the CLI alone. A creation timeout can leave a container
+   with no ID available to the caller. The audit observed normal cleanup only.
+2. Decide whether this one input justifies further runtime work. Other source
+   shapes and generated tests remain outside this approval.
 3. **Measure the next change on fresh examples.** Include nonblank inputs,
    equivalent edits and missing helpers. Report inconclusive and invalid answers
    alongside detections and false alarms. Keep live model runs separate from
