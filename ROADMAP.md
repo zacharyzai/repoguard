@@ -292,8 +292,63 @@ the prompt, case separation, scoring, invalid answers and the distinction
 between justified uncertainty and a missed reachable call. Ruff and Git
 whitespace checks passed. Model outputs remain UNVERIFIED.
 
-**Next within 3A.** Try the direct call and the missing helper with a minimal
-code-only request to see whether the reference changes the prediction.
+## Phase 3A · Review reliability comparison
+
+**Decision.** Keep the normal CLI unchanged. Run
+`.venv/bin/python -B -m evaluations.reliability --rounds 1` with local Ollama.
+The runner uses the fixtures and fixed rule from `evaluations.compare_reviews`.
+It prints unverified JSON records followed by summaries. The live run collected
+raw replies first and scored them offline with the same scorer now in the runner.
+
+**Live run.** Local qwen2.5-coder:7b (dae161e27b0e), seed 42, temperature 0.1,
+8,192 context, 192 generated tokens maximum. All 18 calls stopped normally.
+Each case received the same docs/validation-rules.md:3 in a separate reference
+block. Order rotated by case. Verdict uses the existing compact diff prompt.
+Diff and versions ask separately for the requirement, old and new outcomes for
+three spaces, an edited line and a citation. Versions supplies separate old/new
+strings instead of +/- lines. Python compares the predictions with hand labels.
+The model sees neither the labels nor suggested repairs.
+
+| Measure | Verdict | Diff | Versions |
+| --- | ---: | ---: | ---: |
+| Regression detection (B, E) | 0/2 | 0/2 | 0/2 |
+| False positives (A, C, F) | 0/3 | 0/3 | 0/3 |
+| Correct abstention (D) | 1/1 | 0/1 | 1/1 |
+| Valid inconclusive | 5/6 | 1/6 | 4/6 |
+| Invalid | 1/6 | 5/6 | 2/6 |
+| Exact supplied citation | 2/6 | 3/6 | 1/6 |
+| Complete schema | 5/6 | 1/6 | 4/6 |
+| Median / mean seconds | 14.373 / 16.133 | 14.818 / 14.131 | 11.580 / 11.543 |
+
+All 18 replies were either inconclusive or invalid. The false positive counts
+therefore tell us little about discrimination. D delegates to an unseen helper.
+Only D warrants abstention. Both alternatives returned UNKNOWN for every old
+outcome and matched zero complete behavior pairs. Diff copied an edited line
+6/6 times and versions 3/6. They identified the required STOP 1/6 and 4/6
+respectively. Citation, exact stripped line and requirement checks are independent
+of schema validity. A matching line may be unreachable or irrelevant. Completeness
+requires exactly the requested nonblank string fields and valid enum values.
+UNKNOWN for the requirement fails that contract. A wrong nonempty path fails
+the citation check separately. Invalid answers stay in all applicable denominators.
+
+**Failures.** B removes the guard. Verdict cited the correct rule and described
+the direct call but returned UNKNOWN. Versions attributed the deleted raise to
+the new function and predicted STOP. In C, verdict claimed the replacement
+only rejects empty strings, overlooking strip(). In E it described the whitespace
+bug but embedded unescaped quotes in JSON. Several replies copied rule prose
+or the diff into the citation field. The faster versions run missed both bugs.
+
+**Limits and next step.** One seed, six related edits, one input and a pinned
+rule isolate prompt behavior. Latency includes local request overhead and
+possible first-call loading. The baseline uses a different schema. These runs
+cannot establish general accuracy, retrieval quality, or safety on valid inputs.
+No reviewed code or suggested fix ran. Within 3A, isolate why even the original
+guard gets UNKNOWN by comparing the same visible guard with and without the
+document. Include a nonblank control before judging repair quality.
+
+**Trusted checks.** 74 tests passed, optional Inspector skipped. Mock and
+hand-scored tests cover input separation, malformed output, citation versus
+behavior, metric denominators and timing arithmetic. Ruff and whitespace passed.
 Keep regular reviews unchanged until the model can distinguish them.
 
 ## Local review dashboard
