@@ -1,0 +1,187 @@
+# Architecture and trust boundaries
+
+[Run the example](../README.md#demo-one-typo-two-reviews) ·
+[How we score a review](evaluation.md) · [Decisions](../ROADMAP.md)
+
+Changing one identifier in a guard can break the function before the rule
+about blank input even matters. RepoGuard separates three questions. What
+changed? What did the author intend? What evidence supports the reported bug?
+
+## One edit across two requests
+
+```mermaid
+sequenceDiagram
+    actor Dev as Developer
+    participant P as Python
+    participant M as MCP server
+    participant R as Markdown reader
+    participant Q as Local Ollama
+    participant V as Validator
+    Dev->>P: Preview Git diff with references
+    P->>M: get_git_diff(review.py)
+    M-->>P: HEAD vs working text
+    P->>R: Search additions and removals
+    R-->>P: Blank input rule, physical line 3
+    P-->>Dev: Diff, references and preview fingerprint
+    Dev->>P: Run review
+    P->>P: Rebuild and compare preview
+    P->>Q: Diff and untrusted reference text
+    Q-->>Dev: Unverified prose via Python
+    Dev->>P: CLI --validate --context review.py
+    P->>M: read_file(review.py)
+    M-->>P: Current whole file
+    P->>R: Search current text
+    R-->>P: Bounded passages, possibly empty
+    P->>Q: File, references and response schema
+    Q-->>P: Candidate findings
+    P->>V: Identical file text and parsed candidates
+    V->>V: Run isolated Ruff check over stdin
+    V-->>Dev: JSON with per-finding evidence via CLI
+```
+
+The CLI takes a fresh snapshot. A dashboard preview hash guards against stale
+UI requests. A CLI report's SHA-256 identifies the UTF-8 text used for its
+checks. Compare the source again if a developer saved another edit between runs.
+
+## Who chooses the tools?
+
+[The CLI](../app/main.py) and [dashboard server](../app/dashboard.py) choose the
+operation. [The MCP client](../app/mcp/client.py) starts an isolated-mode Python
+subprocess over standard input/output, performs the MCP handshake and calls a
+named tool. Python isolated mode reduces import-path surprises. The subprocess
+runs with the user's permissions. Its access policy comes from
+[the repository implementation](../app/mcp/repository_tools.py).
+
+| Tool | Input | Returned evidence |
+| --- | --- | --- |
+| `list_files` | Fixed repository root | Eligible Python paths |
+| `get_repository_structure` | Same root | Tree grouped by folder without source bodies |
+| `read_file` | Repository-relative path | Bounded UTF-8 text |
+| `get_git_diff` | Path tracked at HEAD | Unified diff, including staged and unstaged edits |
+
+The server checks membership and refuses hidden components, links, traversal
+and nested Git repositories. Each eligible version and the diff must fit the
+size limit. Git supplies raw committed objects. Python builds the diff without
+invoking repository diff drivers. A clean diff skips inference. A standalone
+CLI file outside a Git workspace uses a separate direct reader with fewer
+repository checks. References and Git comparisons need a Git workspace.
+
+For an external MCP client, configure the absolute installed Python executable
+with arguments `-I -B -m app.mcp.server /absolute/git/root`. Anyone controlling
+that client can request eligible source under the selected root, including
+visible ignored or untracked Python files. Inspect the root before sharing it.
+Ollama receives selected text and has no MCP client or command interface.
+
+## Retrieval and inference
+
+1. [The loader](../app/rag/document_loader.py) reads up to seven explicit
+   Markdown paths under the same root. It allows 32 KiB per document and
+   128 KiB total including overflow checks. It skips unsafe paths, malformed
+   UTF-8, NUL bytes and oversized documents. See `DOCUMENTS` for the exact
+   allowlist. This architecture guide and the README are eligible. The
+   experiment log, evaluation guide and benchmark corpus are outside that list.
+2. [The ranker](../app/rag/retriever.py) considers the whole file or both sides
+   of changed lines inside diff hunks. Deleted text can identify a missing
+   guard. It splits identifiers, normalizes a small alias set and counts unique
+   shared terms. Short specific terms may match alone. Most matches need two
+   terms. Ties prefer fewer distinct terms, then path and line.
+3. Wrapped passages span up to four contiguous physical lines. Blank lines,
+   headings and new list items separate passages. The top three distinct
+   qualifying results carry inclusive line references. Changes to live Markdown
+   can change results. The frozen evaluation corpus stays separate.
+4. [The context builder](../app/rag/context_builder.py) serializes complete
+   records as JSON lines. It drops records that exceed the byte budget, keeping
+   source intact. With no suitable records the ordinary review proceeds without
+   them. `--retrieve` stops here. Keyword overlap can miss unfamiliar terms.
+5. [The adapter](../app/llm/ollama_client.py) sends instructions separately from
+   user data. Source, paths, references and output remain untrusted. The prompt
+   asks Qwen to cite supplied requirements. A rule describes intended behavior.
+   The code determines whether a path is reachable. Prompt-injection resistance
+   has yet to be measured.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `REPOGUARD_MODEL` | `qwen2.5-coder:7b` | Local Ollama model tag |
+| `OLLAMA_HOST` | `http://localhost:11434` | Changing this can send code off-device |
+| `REPOGUARD_OLLAMA_TIMEOUT` | 120 seconds | Client request timeout |
+| `REPOGUARD_MAX_FILE_SIZE` | 20,000 bytes | Python input limit |
+| `REPOGUARD_DOC_CONTEXT_BYTES` | 1,500 bytes | Serialized references, zero disables them |
+
+The adapter uses an 8,192-token context window. Bytes are a rough proxy for the
+model's tokens. A permitted input can still leave too little room for a reply.
+
+## What a verified finding means
+
+[Validation](../app/validation.py) accepts at most ten candidates with
+`kind`, `line`, `symbol` and `claim`. Invalid fields or unexpected keys abort
+the request. Python assigns IDs. The validator checks a specific predicate
+chosen from supported kinds. It ignores the prose when deciding the result.
+
+For the [demo](../README.md#demo-one-typo-two-reviews), the report connects
+`F1` to the Ruff method. The diagnostic uses a synthetic stdin filename.
+The report's path and digest link that diagnostic to the actual reviewed text.
+Ruff runs with isolated configuration, ignores inline suppressions and reads
+stdin without importing the module. A diagnostic exit and a tool error have
+different meanings.
+
+| State | How to read it |
+| --- | --- |
+| Verified | The rule, line and identifier match F821, or an approved probe observed the specific exception. |
+| Suspected | The type lacks a check or awaits permission. |
+| Not reproduced | A completed check missed the target or the probe returned normally for this input. |
+| Inconclusive | The source failed parsing, a digest or scenario did not match, or observations were ambiguous. |
+| Validation failed | A dependency, tool invocation, timeout, protocol or cleanup failed. |
+
+An F821 match leaves the claimed impact, the reachability of the line and any
+proposed repair open. The validator runs checks on supplied candidates. If
+Qwen returns an empty array, the report has no model findings to evaluate.
+Inspect the method records for arguments, time limits, output and errors.
+They may include sensitive diagnostics.
+
+## Approved runtime check
+
+The [runner](../app/validation_runner.py) accepts only the two-line division
+example with a single literal digit as divisor, an optional trailing comment
+and the supported finding location. It checks a digest approved by the user.
+The fixed pytest probe calls the example function with 10. A zero-division
+exception and a normal return emit different markers. A passing process alone
+cannot distinguish them.
+
+**Prerequisites:** a trusted local Docker daemon on the fixed Unix socket and
+an already installed, trusted Linux image with Python and pytest, free of secrets.
+The initial environment had no running daemon. Isolation and teardown have
+mock coverage. Treat live enforcement as pending.
+
+First inspect the whole-file report and the function. If you explicitly approve
+the run, set the two variables to the digest you reviewed and the immutable
+local image ID, then run from the checkout
+
+```sh
+repoguard --validate examples/buggy_code.py \
+  --approve-division "$REVIEWED_SHA256" --pytest-image "$TRUSTED_IMAGE_ID"
+```
+
+The CLI asks for fresh candidates. A matching candidate and approved source
+shape must still pass the gates. A new review can produce different findings.
+
+- Python supplies text over stdin, a fixed test and a fixed entry point.
+  There are no repository bind mounts, host credentials, image pulls or
+  generated test slots. The runner disables pytest plugin autoloading.
+- The container request sets a non-root UID, read-only root, a 16 MiB temporary
+  workspace, no network, dropped capabilities and no new privileges. Limits
+  request half a CPU, 256 MiB memory, 32 processes and 15 seconds for the
+  attached run. Forced removal is attempted even on failure.
+- The host trusts its Docker daemon and image to enforce these settings.
+  A failed cleanup requires inspection. There is no host fallback. This narrow
+  path cannot safely validate arbitrary repositories, generated tests or repairs.
+
+## Dashboard data lifecycle
+
+The bundled Vue UI talks to a loopback-only Python server. A preview fingerprint
+covers path, mode, text and serialized references. The server rechecks it before
+review, permits one active review and returns unverified prose. Reports are
+saved explicitly to browser storage, up to 20 per workspace on that origin.
+Changing port or repository path changes the visible history. Another checkout
+at the same path can reuse the key. Delete sensitive reports or clear site data.
+Local processes and other users of the browser profile are part of the trust
+boundary. See the [frontend walkthrough](../frontend/README.md).

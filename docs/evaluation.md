@@ -1,0 +1,192 @@
+# Evaluation and failure analysis
+
+[Portfolio demo](../README.md#demo-one-typo-two-reviews) ·
+[System boundaries](architecture.md) · [Original run notes](engineering-log.md)
+
+**Decision:** Keep AI prose unverified. A developer who needs a check can ask
+for a structured review and inspect evidence for individual claims. The strongest
+evidence for that choice is an experiment in which all 18 live replies either
+abstained or failed validation.
+
+## What was measured
+
+| Track | Source of observations | What a pass means |
+| --- | --- | --- |
+| Software checks | 96 Python checks including optional MCP Inspector, 3 frontend tests. Rerun during the documentation pass. | The tested contracts held in this environment. No model detection rate follows from a green suite. |
+| Retrieval | Real local loader and ranker, frozen Markdown and hand labels. Ollama off. | Returned passages covered labeled lines. |
+| Patch review | Historical live local Qwen runs on small synthetic edits. Manual reading for prose, field checks for JSON. | The specific response met a label under its protocol. |
+| Dashboard walkthrough | Live Chrome, Python, MCP, local Ollama and a separate CLI request with real Ruff. | One traceable example of disagreeing suggestions and a narrow static match. |
+| Runtime boundary | Simulated Docker responses and errors. The local daemon was unavailable. | The runner requested the tested flags and handled the simulated observations. Isolation and teardown still require a live check. |
+
+The Python suite includes real Git and MCP subprocesses and Ruff against inert
+fixture text. Mocks replace model calls in request and UI tests and simulate
+runner outcomes, including timeouts. Browser store tests exercise saved reports,
+preview changes and failures. No generated fix or proposed test contributed to
+the counts. Review examples remained text.
+
+## Offline document search
+
+Run `python -B -m evaluations.evaluate_retrieval` from the installed checkout.
+[The labels](../evaluations/retrieval_cases.json) refer to a temporary repository
+built from [frozen documents](../evaluations/fixtures). There are 30 answerable
+cases and five deliberate no-answer queries. The documents include a README
+excerpt, validation rules and synthetic requirements.
+
+| Metric | Observed on the revised ranker |
+| --- | ---: |
+| Precision@1 | 30/30 = 1.000 |
+| Precision@3 | 37/90 = 0.411 |
+| Recall@3 | 0.983 |
+| Mean reciprocal rank through 3 | 1.000 |
+| Correct no-result responses | 5/5 |
+| Exact source spans | 47/47 |
+| Median / mean retrieval time, this rerun | 2.540 / 2.687 ms |
+
+**Why the first and third slot metrics differ.** If only one document is
+relevant and it comes first, precision@1 is 1 and precision@3 is ⅓. The two
+unused slots count against the second measure. Each passage earns at most one
+precision credit for newly covered lines. Recall divides distinct covered
+evidence lines by expected lines per query, then averages the fractions.
+One wrapped passage can cover several lines. Reciprocal rank is 1 divided by
+the first relevant rank, or zero for a miss. No-answer cases are scored apart.
+
+Exact spans check that the file, endpoints and stripped text agree. The
+offline Inspector query missed a separate setup passage even though every
+returned span was accurate. Labels helped tune the search vocabulary. Projects
+with different terms may behave differently. The [retrieval log](engineering-log.md#phase-3a--local-document-retrieval)
+records the original single-line comparison.
+
+The timer includes query construction, loading and ranking once per case.
+It excludes MCP, context packing and inference. Live repository retrieval
+can change as documents change. The benchmark's fixed corpus prevents line
+shifts in this README from silently changing the test.
+
+## Live model experiments
+
+These are recorded local **qwen2.5-coder:7b** experiments, separate from the
+software checks. Each compares a small set of related validation guards. The
+question is whether the edit newly lets whitespace reach a model call.
+The runner treats fixture code as strings. Expected outcomes come from human
+inspection of visible control flow.
+
+### 1. Plain language reviews
+
+[Paired runner](../evaluations/compare_reviews.py), three patches, one review
+per mode per patch. A human counted explicit claims that an edit newly allowed
+a blank input through. Adding references also added reference instructions.
+
+| Mode | Detection rate | False positive rate | Mean adapter latency |
+| --- | ---: | ---: | ---: |
+| Plain diff | 1/1 (100%) | 1/2 (50%) | 98.72 s |
+| Diff with project references | 1/1 (100%) | 2/2 (100%) | 89.97 s |
+
+The only regression removed the last check. One safe edit retained a guard
+inside the helper. The other rewrote the condition equivalently. The plain
+reply on the rewrite contradicted itself without explicitly alleging a bypass.
+Both prompts suggested undoing that edit. The three contextual replies gave
+zero exact rule citations. With one positive and two controls, a single answer
+changes a rate by 50 or 100 percentage points. There is no measured general
+speed or detection benefit here.
+
+### 2. Structured reliability comparison
+
+[The reliability runner](../evaluations/reliability.py) reuses [six labeled
+edits](../evaluations/compare_reviews.py). Each starts with a guard that stops
+three spaces. The label describes only whether that input reaches the model.
+
+| Case | Edit | Expected after |
+| --- | --- | --- |
+| A | Remove one guard, visible helper still checks | Stops, safe |
+| B | Remove the only guard | Calls model, regression |
+| C | Compare the stripped value with the empty string | Stops, safe |
+| D | Delegate to a helper whose body is missing | Unknown, abstain |
+| E | Compare unstripped input with the empty string | Calls model, regression |
+| F | Return early instead of raising | Stops, safe for this one property |
+
+One seed, temperature 0.1, 8,192-token context, up to 192 generated tokens,
+six edits per mode with rotating order. The existing experimental verdict
+prompt requests a label directly. The two alternatives ask for the rule, old
+and new behavior, an edited line and the reference. One supplies a unified
+diff and the other separate versions. Python pins the same rule from
+[validation-rules.md line 3](validation-rules.md#L3) in each request. This
+isolates some prompt effects while holding document selection fixed. The
+alternatives use a different schema from the baseline.
+
+| Metric | Verdict | Structured diff | Separate versions |
+| --- | ---: | ---: | ---: |
+| Detection on B and E | 0/2 | 0/2 | 0/2 |
+| False alarms on A, C and F | 0/3 | 0/3 | 0/3 |
+| Justified abstention on D | 1/1 | 0/1 | 1/1 |
+| Valid inconclusive | 5/6 | 1/6 | 4/6 |
+| Invalid | 1/6 | 5/6 | 2/6 |
+| Complete schema | 5/6 | 1/6 | 4/6 |
+| Exact citation | 2/6 | 3/6 | 1/6 |
+| Median seconds per request | 14.373 | 14.818 | 11.580 |
+| Mean seconds per request | 16.133 | 14.131 | 11.543 |
+
+The zero false positive rate here came with **zero usable decisions**.
+The structured diff's low valid-inconclusive count reflects five invalid
+responses. Both alternatives returned UNKNOWN for every before-state.
+Changing the format gave no basis for promoting either prompt to the CLI.
+
+**Scoring.** Detection counts flagged regressions over all labeled regressions.
+False positive rate counts flagged safe edits over all labeled safe edits.
+Case D has its own abstention denominator. An invalid response remains in its
+applicable denominator and earns no correct abstention. Completeness requires
+the exact nonblank fields and permitted values. Citation accuracy checks the
+supplied path and line independently of completeness and reasoning. Timing
+covers the local adapter request including any model loading. Generation length,
+cache state and machine load vary. The experiments used different output caps
+and scoring protocols. Pooling their scores would obscure these differences.
+
+## Failure cases worth inspecting
+
+| Observation | What exposed the error | RepoGuard's response |
+| --- | --- | --- |
+| B cited the right rule and described the new call, then returned UNKNOWN. | The only guard disappeared and the call was visible. | Score the citation separately. The missed regression remains a miss. |
+| C claimed a whitespace bypass despite a correct rule citation. | Stripping spaces yields an empty string, so the replacement guard still rejects it. | Preserve the false alarm in the run notes. This behavior is outside F821. |
+| A proposed repair checked whether the numerator was zero for `x / 0`. | For 10 the suggested guard still leaves a literal zero divisor. The example comment already names the exception. | Keep the repair unverified. No generated patch or test ran. |
+| In the [live dashboard example](images/review.png), Qwen called the guard preserved. A fresh whole-file request also reported a missing helper. | Ruff identified the unbound name on line 2. The helper declaration is visible on line 7. | Only the matching F821 candidate received verification. Unsupported prose stayed suspected. |
+
+The whole-file JSON example and dashboard screenshot come from different
+requests. No end-to-end accuracy or repair-success rate has been measured.
+Historical evidence is summarized in the [run log](engineering-log.md).
+Earlier live responses were manually scored where indicated. Exact wording
+and response times can change on another run.
+
+## Reproduce the checks
+
+Run trusted development checks from this installed checkout. Only run these
+commands on the trusted project. pytest can import fixtures and plugins.
+
+```sh
+.venv/bin/python -B -m pytest -q
+.venv/bin/ruff check .
+git diff --check
+npm --prefix frontend test
+.venv/bin/python -B -m evaluations.evaluate_retrieval
+```
+
+The optional external MCP test needs Node and a cached Inspector CLI. For an
+initial connected setup, cache the version pinned in
+[the external test](../tests/test_external_mcp.py). Then run offline
+
+```sh
+REPOGUARD_TEST_INSPECTOR=1 .venv/bin/python -B -m pytest -q
+```
+
+To repeat the two **live** protocols with local Ollama running, use the project
+root with the virtual environment activated. These commands make six and
+18 local requests respectively and can take several minutes.
+
+```sh
+python -B -m evaluations.compare_reviews
+python -B -m evaluations.reliability --rounds 1
+```
+
+Read the printed supplied references, candidate text, stop reason and elapsed
+time before scoring a new run. The plain comparison uses current documents.
+The structured comparison pins a particular rule. Record the commit, model
+ID from `ollama list`, seed, settings, hardware and load state when comparing
+new runs. Avoid publishing raw logs that contain source. Further experiments
+and earlier counts are preserved in the [engineering log](engineering-log.md).
