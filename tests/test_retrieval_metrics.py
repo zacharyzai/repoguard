@@ -5,7 +5,44 @@ import pytest
 from app.rag.context_builder import build_context
 from app.rag.document_loader import Passage, passages
 from app.rag.retriever import retrieve, review_query
-from evaluations.evaluate_retrieval import exact, scores
+from evaluations.evaluate_retrieval import exact, resolve_labels, scores
+
+
+def test_evidence_moves_with_wrapped_rule():
+    path = "docs/requirements.md"
+    rule = ["- Block release when the archive", "  lacks a signed manifest."]
+    labels = [{"path": path, "text": "lacks a signed manifest."}]
+    for prefix in ([], ["# Shipping", "", "Introduction", ""]):
+        lines = prefix + rule
+        sources = {path: lines, "README.md": rule}
+        expected = resolve_labels(labels, sources)
+        assert expected == {f"{path}:{len(prefix) + 2}"}
+        hits = retrieve("signed archive manifest", passages(path, "\n".join(lines)))
+        assert scores(hits, expected) == (1, 1 / 3, 1, 1)
+        assert exact(hits[0], sources)
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ["pytest -q"],
+        ["unrelated text"],
+        ["pytest", "  pytest  "],
+        [],
+    ],
+)
+def test_label_requires_one_exact_match_in_its_file(lines):
+    label = {"path": "README.md", "text": "pytest"}
+    with pytest.raises(ValueError, match="README.md"):
+        resolve_labels([label], {"README.md": lines, "docs/testing.md": ["pytest"]})
+
+
+def test_missing_path_and_blank_label():
+    sources = {"README.md": ["", "pytest"]}
+    for path, text in [("missing.md", "pytest"), ("README.md", " ")]:
+        with pytest.raises(ValueError, match="Invalid"):
+            resolve_labels([{"path": path, "text": text}], sources)
+    assert resolve_labels([], sources) == set()
 
 
 def test_fixed_slots_and_reciprocal_rank():

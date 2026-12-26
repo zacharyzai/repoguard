@@ -179,6 +179,14 @@ built from [frozen documents](../evaluations/fixtures). There are 30 answerable
 cases and five deliberate no-answer queries. The documents include a README
 excerpt, validation rules and synthetic requirements.
 
+For each expected passage, supply a fixture-relative `path` and the full
+`text` of one evidence line. The evaluator ignores surrounding whitespace
+and requires exactly one occurrence in that file. If a paragraph moves, the
+benchmark resolves its current line before timing the query. If a rule changes
+or appears twice, review the label before scoring. Keep `expected` empty for
+no-answer cases. A valid text match establishes location only. Relevance still
+depends on the human label.
+
 | Metric | Observed on the revised ranker |
 | --- | ---: |
 | Precision@1 | 30/30 = 1.000 |

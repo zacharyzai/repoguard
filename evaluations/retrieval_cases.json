@@ -2,189 +2,303 @@
   {
     "query": "if not code.strip(): raise ValueError('Source file is empty')",
     "expected": [
-      "docs/validation-rules.md:3"
+      {
+        "path": "docs/validation-rules.md",
+        "text": "- Empty or whitespace-only Python files must be rejected before AI analysis (code.strip)."
+      }
     ]
   },
   {
     "query": "reject whitespace only input",
     "expected": [
-      "docs/validation-rules.md:3"
+      {
+        "path": "docs/validation-rules.md",
+        "text": "- Empty or whitespace-only Python files must be rejected before AI analysis (code.strip)."
+      }
     ]
   },
   {
     "query": "size > MAX_FILE_SIZE",
     "expected": [
-      "docs/validation-rules.md:4",
-      "README.md:97"
+      {
+        "path": "docs/validation-rules.md",
+        "text": "- Reject files larger than MAX_FILE_SIZE before review (default 20,000 bytes)."
+      },
+      {
+        "path": "README.md",
+        "text": "`REPOGUARD_OLLAMA_TIMEOUT`, and `REPOGUARD_MAX_FILE_SIZE` environment variables."
+      }
     ]
   },
   {
     "query": "file size limit 20000 bytes",
     "expected": [
-      "docs/validation-rules.md:4",
-      "README.md:154"
+      {
+        "path": "docs/validation-rules.md",
+        "text": "- Reject files larger than MAX_FILE_SIZE before review (default 20,000 bytes)."
+      },
+      {
+        "path": "README.md",
+        "text": "file size limit (20,000 bytes by default). This inspection prints the changes"
+      }
     ]
   },
   {
     "query": "supported source file types .py",
     "expected": [
-      "docs/validation-rules.md:5"
+      {
+        "path": "docs/validation-rules.md",
+        "text": "- Only Python (.py) source files are supported. Reject other file types."
+      }
     ]
   },
   {
     "query": "decode valid UTF-8",
     "expected": [
-      "docs/validation-rules.md:8"
+      {
+        "path": "docs/validation-rules.md",
+        "text": "- Python source must decode as valid UTF-8 text."
+      }
     ]
   },
   {
     "query": "access errors stop review before Ollama receives source",
     "expected": [
-      "docs/validation-rules.md:6",
-      "README.md:91"
+      {
+        "path": "docs/validation-rules.md",
+        "text": "- Repository access errors must stop processing before source reaches Ollama."
+      },
+      {
+        "path": "README.md",
+        "text": "Access errors stop the review before Ollama receives source. To review another"
+      }
     ]
   },
   {
     "query": "reject symlinks outside supported file list",
     "expected": [
-      "docs/validation-rules.md:7",
-      "README.md:115"
+      {
+        "path": "docs/validation-rules.md",
+        "text": "- Reject symlinks and paths outside the supported file list, including traversal."
+      },
+      {
+        "path": "README.md",
+        "text": "include untracked and Git-ignored files. Hidden paths, symlinks, nested Git"
+      }
     ]
   },
   {
     "query": "skip AI review no changes since HEAD",
     "expected": [
-      "docs/validation-rules.md:9",
-      "README.md:166"
+      {
+        "path": "docs/validation-rules.md",
+        "text": "- Skip AI review when the Git diff contains no changes since HEAD."
+      },
+      {
+        "path": "README.md",
+        "text": "`No changes since HEAD. Skipping AI review.` If access fails, you see an error."
+      }
     ]
   },
   {
     "query": "get_git_diff compares last commit",
     "expected": [
-      "README.md:151"
+      {
+        "path": "README.md",
+        "text": "The MCP tool `get_git_diff` compares the last commit with the saved file,"
+      }
     ]
   },
   {
     "query": "staged and unstaged changes",
     "expected": [
-      "README.md:152"
+      {
+        "path": "README.md",
+        "text": "including staged and unstaged changes together. It requires a Python file"
+      }
     ]
   },
   {
     "query": "pytest ruff check",
     "expected": [
-      "README.md:183",
-      "README.md:184"
+      {
+        "path": "README.md",
+        "text": "pytest"
+      },
+      {
+        "path": "README.md",
+        "text": "ruff check ."
+      }
     ]
   },
   {
     "query": "tests mock model call Ollama",
     "expected": [
-      "README.md:187"
+      {
+        "path": "README.md",
+        "text": "Tests mock the model call, so they do not require Ollama to be running."
+      }
     ]
   },
   {
     "query": "OLLAMA_HOST loopback local model",
     "expected": [
-      "README.md:98"
+      {
+        "path": "README.md",
+        "text": "Keep `OLLAMA_HOST` on loopback and select a local model to keep source on your machine."
+      }
     ]
   },
   {
     "query": "REPOGUARD_MODEL OLLAMA_HOST",
     "expected": [
-      "README.md:96",
-      "README.md:98"
+      {
+        "path": "README.md",
+        "text": "Configuration is available through `REPOGUARD_MODEL`, `OLLAMA_HOST`,"
+      },
+      {
+        "path": "README.md",
+        "text": "Keep `OLLAMA_HOST` on loopback and select a local model to keep source on your machine."
+      }
     ]
   },
   {
     "query": "ollama pull qwen2.5-coder",
     "expected": [
-      "README.md:15"
+      {
+        "path": "README.md",
+        "text": "ollama pull qwen2.5-coder:7b"
+      }
     ]
   },
   {
     "query": "hidden paths nested repositories excluded",
     "expected": [
-      "README.md:115"
+      {
+        "path": "README.md",
+        "text": "include untracked and Git-ignored files. Hidden paths, symlinks, nested Git"
+      }
     ]
   },
   {
     "query": "offline npm cache inspector",
     "expected": [
-      "README.md:136"
+      {
+        "path": "README.md",
+        "text": "offline using the npm cache. The default test suite skips this optional check."
+      }
     ]
   },
   {
     "query": "blank input guard",
     "expected": [
-      "docs/validation-rules.md:3"
+      {
+        "path": "docs/validation-rules.md",
+        "text": "- Empty or whitespace-only Python files must be rejected before AI analysis (code.strip)."
+      }
     ]
   },
   {
     "query": "--- a/app/main.py\n+++ b/app/main.py\n@@ -1,3 +1 @@\n-    if not code.strip():\n-        raise ValueError('Source file is empty')\n     client = OllamaClient()",
     "expected": [
-      "docs/validation-rules.md:3"
+      {
+        "path": "docs/validation-rules.md",
+        "text": "- Empty or whitespace-only Python files must be rejected before AI analysis (code.strip)."
+      }
     ]
   },
   {
     "query": "signed archive manifest",
     "expected": [
-      "docs/requirements.md:1"
+      {
+        "path": "docs/requirements.md",
+        "text": "- Block release when the archive"
+      }
     ]
   },
   {
     "query": "retry upload",
     "expected": [
-      "docs/requirements.md:3"
+      {
+        "path": "docs/requirements.md",
+        "text": "- Retry uploads twice."
+      }
     ]
   },
   {
     "query": "encryption",
     "expected": [
-      "docs/requirements.md:4"
+      {
+        "path": "docs/requirements.md",
+        "text": "- Require encryption."
+      }
     ]
   },
   {
     "query": "missing currency payment",
     "expected": [
-      "docs/requirements.md:6"
+      {
+        "path": "docs/requirements.md",
+        "text": "Reject a payment"
+      }
     ]
   },
   {
     "query": "plaintext password",
     "expected": [
-      "docs/requirements.md:9"
+      {
+        "path": "docs/requirements.md",
+        "text": "- Never store plaintext passwords."
+      }
     ]
   },
   {
     "query": "UTF8",
     "expected": [
-      "docs/validation-rules.md:8"
+      {
+        "path": "docs/validation-rules.md",
+        "text": "- Python source must decode as valid UTF-8 text."
+      }
     ]
   },
   {
     "query": "symbolic links",
     "expected": [
-      "docs/validation-rules.md:7",
-      "README.md:115"
+      {
+        "path": "docs/validation-rules.md",
+        "text": "- Reject symlinks and paths outside the supported file list, including traversal."
+      },
+      {
+        "path": "README.md",
+        "text": "include untracked and Git-ignored files. Hidden paths, symlinks, nested Git"
+      }
     ]
   },
   {
     "query": "pytest",
     "expected": [
-      "README.md:183"
+      {
+        "path": "README.md",
+        "text": "pytest"
+      }
     ]
   },
   {
     "query": "diff --git a/upload.py b/upload.py\n--- a/upload.py\n+++ b/upload.py\n@@ -2 +2 @@\n-retryUploadsTwice()",
     "expected": [
-      "docs/requirements.md:3"
+      {
+        "path": "docs/requirements.md",
+        "text": "- Retry uploads twice."
+      }
     ]
   },
   {
     "query": "if not code.strip():",
     "expected": [
-      "docs/validation-rules.md:3"
+      {
+        "path": "docs/validation-rules.md",
+        "text": "- Empty or whitespace-only Python files must be rejected before AI analysis (code.strip)."
+      }
     ]
   },
   {

@@ -44,6 +44,22 @@ and Git whitespace checks passed.
 
 ## Remaining questions within Phase 4
 
+**Retrieval benchmark maintenance · proposal 0.** The frozen labels still
+resolved before migration. All 35 queries and 38 labels (26 distinct references)
+mapped back to their original evidence after switching to path plus unique
+full-line text. For example, when a developer removes the whitespace check
+and a paragraph moves above its rule, the evaluator now follows the rule.
+Deleting or duplicating its text requires human review. This protects the score
+from silent line shifts. It cannot establish whether a rule is relevant.
+
+**Offline rerun, no model.** Precision@1 1.000, precision@3 0.411, recall@3
+0.983, MRR@3 1.000, 5/5 correct abstentions and 47/47 exact citations matched
+the baseline. Median retrieval took 1.789 ms and mean 1.963 ms in this run.
+The trusted suite passed 102 tests including Inspector. New synthetic fixture
+checks cover movement, wrapped rules, ambiguity, missing paths and blank text.
+Ruff and whitespace checks passed. Five tracked Python bytecode files still
+need developer removal from the index. Existing ignore rules cover new copies.
+
 The [live walkthrough](docs/demo.md) follows a name change from a dashboard
 diff to a separate CLI report. Qwen cited the intended rule and overlooked a
 definition. Ruff supplied independent evidence for one identifier on line 2.

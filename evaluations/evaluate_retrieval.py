@@ -1,4 +1,4 @@
-"""Offline benchmark with physical evidence lines as relevance labels."""
+"""Offline benchmark with evidence anchored by fixture path and line text."""
 
 import json
 from pathlib import Path
@@ -10,6 +10,28 @@ from app.rag.document_loader import DOCUMENTS, Passage, load_documents
 from app.rag.retriever import retrieve, review_query
 
 HERE = Path(__file__).resolve().parent
+
+
+def resolve_labels(
+    labels: list[dict[str, str]], sources: dict[str, list[str]]
+) -> set[str]:
+    """Require a unique full line within the labeled fixture before scoring."""
+    expected = set()
+    for label in labels:
+        path, text = label["path"], label["text"]
+        if path not in sources or not text.strip():
+            raise ValueError(f"Invalid fixture path or blank evidence: {path!r}")
+        matches = [
+            number
+            for number, line in enumerate(sources[path], 1)
+            if line.strip() == text.strip()
+        ]
+        if len(matches) != 1:
+            raise ValueError(
+                f"{path}: expected one match for {text!r}, found {len(matches)}"
+            )
+        expected.add(f"{path}:{matches[0]}")
+    return expected
 
 
 def scores(hits: list[Passage], expected: set[str]) -> tuple[float, ...]:
@@ -47,14 +69,7 @@ def benchmark(root: Path, sources: dict[str, list[str]]) -> None:
     timings = []
     correct = total = 0
     for index, case in enumerate(cases, 1):
-        expected = set(case["expected"])
-        for ref in expected:
-            path, line = ref.rsplit(":", 1)
-            if (
-                not 1 <= int(line) <= len(sources[path])
-                or not sources[path][int(line) - 1].strip()
-            ):
-                raise ValueError(f"Invalid label {ref}")
+        expected = resolve_labels(case["expected"], sources)
         query = case["query"]
         diff = query.startswith(("--- ", "diff --git ", "@@ "))
         start = perf_counter_ns()
