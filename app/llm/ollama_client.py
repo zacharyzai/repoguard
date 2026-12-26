@@ -72,7 +72,7 @@ verdict: REGRESSION if only the new version reaches model.chat, SAFE if behavior
 is unchanged, UNKNOWN if insufficient evidence.
 check: name the function and condition that stops this input after the edit,
 or write model.chat if reached, or UNKNOWN.
-citation: exact supplied path:line for the rule, without brackets.
+citation: exact supplied path:line or path:start-end for the rule, without brackets.
 evidence: one short sentence describing before and after for this input.
 """
         if trace:
@@ -81,7 +81,7 @@ In the Summary give a short observable example: for a blank-input change,
 compare the result of passing "   " before and after the edit. Identify the
 remaining check that stops it or the model call it reaches. Account for strip()
 and visible callees. Report a regression only if behavior changes. Cite the
-supplied requirement as [path:line] alongside the result when applicable.
+supplied requirement as [path:line] or [path:start-end] when applicable.
 """
         return self._review(
             diff, source_name, "git_diff", prompt, context, seed=seed,

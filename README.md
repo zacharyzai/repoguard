@@ -226,10 +226,14 @@ overflow check. The entire scan allows 128 KiB including overflow checks.
 
 Search splits identifiers into lowercase words and numbers. It uses the full
 source or added and removed lines, so a deleted guard can still match.
-Each nonempty line except headings and fence markers needs two distinct matching
-terms after common words are dropped. More matches win, then fewer distinct
-words, then path and line. Up to three distinct passages are eligible.
-Synonyms, wrapped paragraphs and common code terms can cause misses or noise.
+Wrapped prose stays together for up to four lines. Headings, blank lines, new
+list items and fenced commands separate passages. A citation like README.md:114-116
+includes both endpoints. The loader strips surrounding whitespace on each line.
+Search normalizes common spellings and a small set of aliases. Repeating a word
+adds no weight. Most matches require two distinct terms including a substantive
+one. Selected terms such as pytest can stand alone. More matches win, then
+fewer distinct words, path and line. Keep up to three distinct passages scoring
+at least half the best overlap. Unfamiliar synonyms and long rules can still miss.
 
 `REPOGUARD_DOC_CONTEXT_BYTES` defaults to 1,500 bytes of serialized records.
 Set it to 0 to suppress references. Large inputs can lose references to preserve
@@ -246,13 +250,23 @@ the review UNVERIFIED and never runs a proposed fix.
 ### Measure retrieval offline
 
 From the installed project root, run `python -B -m evaluations.evaluate_retrieval`.
-The 20 labeled examples in `evaluations/retrieval_cases.json` reference physical
-lines in the working documents. Recheck labels after edits. Precision@3 counts
-correct passages divided by three per query, including empty slots. Recall@3
-counts the fraction of expected passages found. Both are averaged across queries.
-The script also compares each returned line with its on-disk text and times
-query preparation, loading and ranking. These measurements exclude MCP startup,
-prompt packing and inference.
+The benchmark loads a frozen README excerpt, validation rules and synthetic
+requirements from `evaluations/fixtures` into a temporary Git root. Live reviews
+still read the selected repository. Labels identify evidence lines within passages.
+
+| Local run | Precision@1 | Precision@3 | Recall@3 | MRR@3 | Exact citations | Median / mean ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original single lines | 0.600 | 0.278 | 0.633 | 0.633 | 44/44 | 0.807 / 0.821 |
+| Updated passages | 1.000 | 0.411 | 0.983 | 1.000 | 47/47 | 1.618 / 1.700 |
+
+Each row uses the same 30 answerable queries. Precision divides relevant hits
+by the requested slots, including empty slots. One hit can cover several evidence
+lines for recall. MRR averages the reciprocal rank of the first relevant hit,
+with zero for a miss. Among five separate no-answer queries, correct abstentions
+rose from 4/5 to 5/5. Exact citations compare every returned span to the source.
+Timing includes query preparation, file loading and ranking once per case across
+all 35 cases. It varies by machine and excludes MCP, prompt packing and Ollama.
+These examples guided tuning and measure retrieval only.
 
 ### Compare reviews with and without documentation
 

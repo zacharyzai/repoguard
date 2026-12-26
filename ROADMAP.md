@@ -71,11 +71,25 @@ Decision: opt in with `--context` or inspect references offline with `--retrieve
 After MCP supplies a permitted file or diff, the CLI reads seven approved Markdown
 locations with the same bounded directory-relative reader used for Python.
 This preserves the external four-tool contract. Python ranks distinct word
-matches on single lines and packs at most three references, default 1,500 bytes.
+matches on bounded passages and packs at most three references, default 1,500 bytes.
 Only changed lines drive diff search. The source takes priority when space runs
 out. The byte allowance approximates tokens. Large files can lose all references.
 
-**Offline measurements.** On 20 hand-labeled cases, macro precision@3 was 0.467
+**Retrieval revision.** Keep keyword scoring and the seven approved locations.
+Group up to four lines with inclusive ranges, normalize aliases and identifiers,
+ignore diff headers and drop weak matches. Freeze evaluation inputs to prevent
+README edits shifting labels. On the same 30 answerable cases, original → revised
+precision@1 was 0.600 → 1.000, precision@3 0.278 → 0.411, recall@3 0.633 → 0.983
+and MRR@3 0.633 → 1.000. Correct abstentions rose from 4/5 to 5/5. Exact
+citations were 44/44 and 47/47. Median/mean milliseconds across 35 queries
+rose from 0.807/0.821 to 1.618/1.700 including loading. Reproduce the revised
+run with `python -B -m evaluations.evaluate_retrieval`. The offline npm cache
+query missed the separate Inspector setup passage. These are development cases.
+An open question is how well single-term exceptions generalize to new projects.
+Next, check unfamiliar terminology on independent repositories before expanding
+the vocabulary. No live model experiment was part of this revision.
+
+**Historical working-tree measurements.** On 20 hand-labeled cases, macro precision@3 was 0.467
 and recall@3 was 0.908. 28 of 60 possible slots matched labels. All 38 returned
 texts matched their reported lines. Median local retrieval was 2.004 ms and
 mean 3.384 ms in one run, excluding MCP startup and model time. These small,

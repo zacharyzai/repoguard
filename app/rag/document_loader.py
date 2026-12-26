@@ -1,5 +1,6 @@
 """Read only explicitly approved Markdown locations."""
 
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,14 +25,48 @@ class Passage:
     path: str
     line: int
     text: str
+    end_line: int | None = None
 
     @property
     def reference(self) -> str:
-        return f"{self.path}:{self.line}"
+        start = f"{self.path}:{self.line}"
+        return start if self.end_line is None else f"{start}-{self.end_line}"
+
+
+def passages(path: str, content: str) -> Iterator[Passage]:
+    """Group wrapped prose, keeping list items and fenced commands distinct."""
+    block = []
+    fence = ""
+    start = 1
+    for line, raw in enumerate(content.split("\n"), 1):
+        value = raw.strip()
+        marker = value[:3] if value.startswith(("```", "~~~")) else ""
+        if marker and (not fence or fence == marker):
+            fence = "" if fence else marker
+            value = ""
+        if value.startswith("#"):
+            value = ""
+        if block and (
+            not value
+            or fence
+            or len(block) == 4
+            or re.match(r"^(?:[-+*]|\d+[.)])\s", value)
+            or (block[-1].endswith((".", "!", "?")) and not raw[0].isspace())
+        ):
+            yield Passage(
+                path, start, "\n".join(block), line - 1 if len(block) > 1 else None
+            )
+            block = []
+        if value:
+            if not block:
+                start = line
+            block.append(value)
+    if block:
+        yield Passage(path, start, "\n".join(block), line if len(block) > 1 else None)
 
 
 def load_documents(root: Path) -> Iterator[Passage]:
-    """Use one physical line per passage to avoid exposing unrelated sections."""
+    """Read bounded documents from the approved repository paths."""
     if root.is_symlink() or not (root / ".git").exists():
         raise ValueError("Expected a Git working tree root")
     remaining = TOTAL_LIMIT
@@ -47,7 +82,4 @@ def load_documents(root: Path) -> Iterator[Passage]:
             content = data.decode("utf-8")
         except (OSError, ValueError):
             continue
-        for line, raw in enumerate(content.split("\n"), 1):
-            value = raw.strip()
-            if value and not value.startswith(("#", "```")):
-                yield Passage(path, line, value)
+        yield from passages(path, content)

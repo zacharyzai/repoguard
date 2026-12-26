@@ -15,14 +15,14 @@
     "query": "size > MAX_FILE_SIZE",
     "expected": [
       "docs/validation-rules.md:4",
-      "README.md:32"
+      "README.md:97"
     ]
   },
   {
     "query": "file size limit 20000 bytes",
     "expected": [
       "docs/validation-rules.md:4",
-      "README.md:89"
+      "README.md:154"
     ]
   },
   {
@@ -41,61 +41,59 @@
     "query": "access errors stop review before Ollama receives source",
     "expected": [
       "docs/validation-rules.md:6",
-      "README.md:26"
+      "README.md:91"
     ]
   },
   {
     "query": "reject symlinks outside supported file list",
     "expected": [
       "docs/validation-rules.md:7",
-      "README.md:50",
-      "README.md:55"
+      "README.md:115"
     ]
   },
   {
     "query": "skip AI review no changes since HEAD",
     "expected": [
       "docs/validation-rules.md:9",
-      "README.md:101"
+      "README.md:166"
     ]
   },
   {
     "query": "get_git_diff compares last commit",
     "expected": [
-      "README.md:86"
+      "README.md:151"
     ]
   },
   {
     "query": "staged and unstaged changes",
     "expected": [
-      "README.md:87"
+      "README.md:152"
     ]
   },
   {
     "query": "pytest ruff check",
     "expected": [
-      "README.md:118",
-      "README.md:119"
+      "README.md:183",
+      "README.md:184"
     ]
   },
   {
     "query": "tests mock model call Ollama",
     "expected": [
-      "README.md:122"
+      "README.md:187"
     ]
   },
   {
     "query": "OLLAMA_HOST loopback local model",
     "expected": [
-      "README.md:33",
-      "README.md:31"
+      "README.md:98"
     ]
   },
   {
     "query": "REPOGUARD_MODEL OLLAMA_HOST",
     "expected": [
-      "README.md:31",
-      "README.md:33"
+      "README.md:96",
+      "README.md:98"
     ]
   },
   {
@@ -107,15 +105,13 @@
   {
     "query": "hidden paths nested repositories excluded",
     "expected": [
-      "README.md:50",
-      "README.md:51"
+      "README.md:115"
     ]
   },
   {
     "query": "offline npm cache inspector",
     "expected": [
-      "README.md:59",
-      "README.md:71"
+      "README.md:136"
     ]
   },
   {
@@ -129,5 +125,86 @@
     "expected": [
       "docs/validation-rules.md:3"
     ]
+  },
+  {
+    "query": "signed archive manifest",
+    "expected": [
+      "docs/requirements.md:1"
+    ]
+  },
+  {
+    "query": "retry upload",
+    "expected": [
+      "docs/requirements.md:3"
+    ]
+  },
+  {
+    "query": "encryption",
+    "expected": [
+      "docs/requirements.md:4"
+    ]
+  },
+  {
+    "query": "missing currency payment",
+    "expected": [
+      "docs/requirements.md:6"
+    ]
+  },
+  {
+    "query": "plaintext password",
+    "expected": [
+      "docs/requirements.md:9"
+    ]
+  },
+  {
+    "query": "UTF8",
+    "expected": [
+      "docs/validation-rules.md:8"
+    ]
+  },
+  {
+    "query": "symbolic links",
+    "expected": [
+      "docs/validation-rules.md:7",
+      "README.md:115"
+    ]
+  },
+  {
+    "query": "pytest",
+    "expected": [
+      "README.md:183"
+    ]
+  },
+  {
+    "query": "diff --git a/upload.py b/upload.py\n--- a/upload.py\n+++ b/upload.py\n@@ -2 +2 @@\n-retryUploadsTwice()",
+    "expected": [
+      "docs/requirements.md:3"
+    ]
+  },
+  {
+    "query": "if not code.strip():",
+    "expected": [
+      "docs/validation-rules.md:3"
+    ]
+  },
+  {
+    "query": "def review_file(source, code): return source",
+    "expected": []
+  },
+  {
+    "query": "size size size",
+    "expected": []
+  },
+  {
+    "query": "postgres connection pooling",
+    "expected": []
+  },
+  {
+    "query": "print(\"hello world\")",
+    "expected": []
+  },
+  {
+    "query": "--- a/pytest.py\n+++ b/pytest.py\n@@ -2 +2 @@\n-pass\n+print(42)",
+    "expected": []
   }
 ]
