@@ -42,6 +42,35 @@ failures all returned Validation failed. The trusted suite passed 96 Python
 checks with Inspector and three frontend tests. The frontend build, Ruff
 and Git whitespace checks passed.
 
+## Phase 4 · repository-wide change review (proposal 1)
+
+**Decision.** `repoguard --changed` compares saved Python files to HEAD.
+When a developer stages division by 3 and then saves division by 0, Python
+requests the final diff from MCP. The model sees the committed 2 changing
+to 0. It receives no intermediate 3. A per-path summary exposes skipped
+files and errors. Partial coverage exits 1. The model cannot choose paths.
+
+**Live tools, no inference.** In this checkout, `--changed --retrieve` previewed
+three edited Python files, skipped two new paths and reported zero failures.
+The preview exited 1 for those skips. The three comparison patches still
+selected only the validation rule at line 3 after the README changed.
+
+**Trusted checks.** Real temporary Git workspaces and a local MCP subprocess
+exercised staged and unstaged edits, denied reads and reference previews.
+Mock Ollama calls checked per-file inputs and continuation after a model error.
+An initial regression wrapped a denied single-file read in an exception group.
+Decoding the result outside the session restored the original error contract.
+The default suite passed 110 checks with the optional Inspector skipped.
+The opt-in run passed all 111 checks including the external MCP Inspector.
+Ruff and Git whitespace checks passed. No live model accuracy was measured.
+
+**Limits.** Git names are enumerated up front. The CLI requests comparisons
+sequentially, including for tracked candidates that turn out to be unchanged.
+Large repositories can take time. A move across paths is a deletion plus an
+addition. Independent reviews cannot establish cross-file behavior. The next
+proposal, pending approval, is to run Ruff before model inference and keep its
+diagnostics separate from model suggestions.
+
 ## Remaining questions within Phase 4
 
 **Retrieval benchmark maintenance · proposal 0.** The frozen labels still

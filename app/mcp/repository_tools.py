@@ -9,6 +9,14 @@ from app.config import MAX_FILE_SIZE
 from app.repository_io import read_bytes
 
 
+def visible_folder(name: str) -> bool:
+    return not name.startswith(".") and name not in {"venv", "__pycache__"}
+
+
+def python_name(name: str) -> bool:
+    return name.endswith(".py") and not name.startswith(".")
+
+
 class Repository:
     def __init__(self, root: Path) -> None:
         self.root = root.resolve(strict=True)
@@ -21,15 +29,15 @@ class Repository:
         for directory, folders, names in os.walk(self.root):
             base = Path(directory)
             folders[:] = [
-                name for name in folders
-                if not name.startswith(".") and name not in {"venv", "__pycache__"}
+                name
+                for name in folders
+                if visible_folder(name)
                 and not (base / name).is_symlink()
                 and not (base / name / ".git").exists()
             ]
             for name in names:
                 path = base / name
-                if (name.endswith(".py") and not name.startswith(".")
-                        and not path.is_symlink() and path.is_file()):
+                if python_name(name) and not path.is_symlink() and path.is_file():
                     files.append(path.relative_to(self.root).as_posix())
         return sorted(files)
 
@@ -40,7 +48,7 @@ class Repository:
         for path in self.list_files():
             *folders, filename = path.split("/")
             for depth, folder in enumerate(folders):
-                if folders[:depth + 1] != previous[:depth + 1]:
+                if folders[: depth + 1] != previous[: depth + 1]:
                     lines.append("  " * depth + folder + "/")
             lines.append("  " * len(folders) + filename)
             previous = folders
@@ -48,9 +56,15 @@ class Repository:
 
     def read_file(self, path: str) -> str:
         """Read a listed UTF-8 source file without following symlinks."""
-        if path not in self.list_files():
+        # Apply the same name policy without walking the whole tree per batch
+        # item. The descriptor-based reader rejects links and nested Git roots.
+        *folders, filename = path.split("/")
+        if not python_name(filename) or not all(map(visible_folder, folders)):
             raise ValueError("Path is outside the supported file list")
-        data = read_bytes(self.root, path, MAX_FILE_SIZE)
+        try:
+            data = read_bytes(self.root, path, MAX_FILE_SIZE)
+        except (OSError, ValueError) as error:
+            raise ValueError("Path is outside the supported file list") from error
         if len(data) > MAX_FILE_SIZE:
             raise ValueError("File too large")
         return data.decode("utf-8")
@@ -60,8 +74,11 @@ class Repository:
         current = self.read_file(path)
         # Read the raw Git object, avoiding repository diff drivers and filters.
         command = [
-            "git", "--no-replace-objects", "--no-lazy-fetch",
-            "--git-dir=.git", "cat-file",
+            "git",
+            "--no-replace-objects",
+            "--no-lazy-fetch",
+            "--git-dir=.git",
+            "cat-file",
         ]
         options = {
             "cwd": self.root,
@@ -93,8 +110,10 @@ class Repository:
             raise ValueError("Cannot read Git HEAD") from error
 
         lines = unified_diff(
-            original.splitlines(keepends=True), current.splitlines(keepends=True),
-            fromfile=f"a/{path}", tofile=f"b/{path}",
+            original.splitlines(keepends=True),
+            current.splitlines(keepends=True),
+            fromfile=f"a/{path}",
+            tofile=f"b/{path}",
         )
         diff = "".join(
             line if line.endswith("\n") else line + "\n\\ No newline at end of file\n"

@@ -3,11 +3,30 @@
 import argparse
 import asyncio
 import sys
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
-from mcp.types import TextContent
+from mcp.types import CallToolResult, TextContent
+
+
+@asynccontextmanager
+async def repository_session(root: Path):
+    """Share one local MCP subprocess across reads for the same workspace."""
+    server = StdioServerParameters(
+        command=sys.executable, args=["-I", "-B", "-m", "app.mcp.server", str(root)]
+    )
+    async with stdio_client(server) as streams, ClientSession(*streams) as session:
+        await session.initialize()
+        yield session
+
+
+def tool_text(result: CallToolResult) -> str:
+    output = "\n".join(c.text for c in result.content if isinstance(c, TextContent))
+    if result.isError:
+        raise ValueError(output)
+    return output
 
 
 async def inspect_repository(
@@ -17,22 +36,15 @@ async def inspect_repository(
         raise ValueError("--structure takes only a repository root")
     if diff and path is None:
         raise ValueError("--diff requires a Python file path")
-    server = StdioServerParameters(
-        command=sys.executable, args=["-I", "-B", "-m", "app.mcp.server", str(root)]
-    )
-    async with stdio_client(server) as streams, ClientSession(*streams) as session:
-        await session.initialize()
+    async with repository_session(root) as session:
         if path is None:
             tool = "get_repository_structure" if structure else "list_files"
             result = await session.call_tool(tool, {})
         else:
-            tool = "get_git_diff" if diff else "read_file"
-            result = await session.call_tool(tool, {"path": path})
-        output = "\n".join(c.text for c in result.content if isinstance(c, TextContent))
-        failed = result.isError
-    if failed:
-        raise ValueError(output)
-    return output
+            result = await session.call_tool(
+                "get_git_diff" if diff else "read_file", {"path": path}
+            )
+    return tool_text(result)
 
 
 if __name__ == "__main__":

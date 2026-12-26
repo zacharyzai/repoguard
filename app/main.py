@@ -8,7 +8,8 @@ from pathlib import Path
 
 from app.config import MAX_FILE_SIZE
 from app.llm.ollama_client import OllamaClient
-from app.mcp.client import inspect_repository
+from app.mcp.changes import python_candidates
+from app.mcp.client import inspect_repository, repository_session, tool_text
 from app.rag.context_builder import build_context, fit_context
 from app.rag.document_loader import load_documents
 from app.rag.retriever import retrieve, review_query
@@ -70,8 +71,64 @@ def review_context(root: Path, name: str, code: str, *, diff: bool) -> str:
     return fit_context(code, name, candidates)
 
 
+def print_review(findings: str, options: dict[str, str]) -> None:
+    print("Status: UNVERIFIED (AI-generated; no tests or analysis were run)")
+    if "context" in options:
+        records = options["context"].splitlines()
+        refs = [json.loads(line)["source"] for line in records]
+        print("References supplied:", ", ".join(refs) or "none")
+    print(findings)
+
+
+async def review_changes(root: Path, *, context: bool, preview: bool) -> bool:
+    """Read one bounded diff at a time. Return false for incomplete coverage."""
+    candidates = python_candidates(root)
+    if not candidates:
+        print("No Python changes since HEAD.")
+        return True
+    client = None
+    reviewed = skipped = failed = 0
+    async with repository_session(root) as session:
+        for path, reason in candidates.items():
+            label = json.dumps(path, ensure_ascii=False)
+            if reason:
+                print(f"Skipped {label}: {reason}")
+                skipped += 1
+                continue
+            try:
+                result = await session.call_tool("get_git_diff", {"path": path})
+                diff = tool_text(result)
+            except ValueError as error:
+                print(f"Skipped {label}: {error}")
+                skipped += 1
+                continue
+            if not diff.strip():
+                continue
+            print(f"\nChanges since HEAD: {label}", flush=True)
+            try:
+                options = {}
+                if context or preview:
+                    records = review_context(root, path, diff, diff=True)
+                    if preview:
+                        print(records or "No matching references within budget.")
+                        reviewed += 1
+                        continue
+                    options["context"] = records
+                if client is None:
+                    client = OllamaClient()
+                findings = client.analyze_diff(diff, source_name=path, **options)
+                print_review(findings, options)
+                reviewed += 1
+            except (OSError, ValueError, RuntimeError) as error:
+                print(f"Failed {label}: {error}")
+                failed += 1
+    action = "Previewed" if preview else "Reviewed"
+    print(f"{action}: {reviewed} | Skipped: {skipped} | Failed: {failed}")
+    return not (skipped or failed)
+
+
 def main() -> None:
-    """Analyze one Python file with the configured local Ollama model."""
+    """Review one Python file or Python edits across the working tree."""
     parser = argparse.ArgumentParser(description=main.__doc__)
     parser.add_argument("--diff", action="store_true", help="Review changes since HEAD")
     parser.add_argument(
@@ -88,11 +145,40 @@ def main() -> None:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--context", action="store_true", help="Include local references")
     mode.add_argument("--retrieve", action="store_true", help="Preview references")
-    parser.add_argument("file_path", type=Path)
+    parser.add_argument(
+        "--changed",
+        action="store_true",
+        help="Review saved Python changes across the repository since HEAD",
+    )
+    parser.add_argument("file_path", type=Path, nargs="?")
     args = parser.parse_args()
     file_path = args.file_path
+    if args.changed:
+        if (
+            file_path
+            or args.diff
+            or args.validate
+            or args.approve_division
+            or args.pytest_image
+        ):
+            parser.error("--changed accepts only --context or --retrieve and no path")
+    elif file_path is None:
+        parser.error("Provide a Python file or use --changed")
 
     try:
+        if args.changed:
+            root = repository_root(Path.cwd())
+            if root is None:
+                raise ValueError("--changed requires a Git repository")
+            try:
+                complete = asyncio.run(
+                    review_changes(root, context=args.context, preview=args.retrieve)
+                )
+            except (OSError, ExceptionGroup) as error:
+                raise RuntimeError("MCP batch review interrupted") from error
+            if not complete:
+                sys.exit(1)
+            return
         if args.validate and (args.diff or args.retrieve):
             raise ValueError("Validation requires a whole file without --retrieve")
         if args.approve_division or args.pytest_image:
@@ -138,12 +224,7 @@ def main() -> None:
         else:
             findings = client.analyze_code(code, source_name=str(file_path), **options)
             print("AI Code Review Findings:")
-        print("Status: UNVERIFIED (AI-generated; no tests or analysis were run)")
-        if args.context:
-            records = options["context"].splitlines()
-            refs = [json.loads(line)["source"] for line in records]
-            print("References supplied:", ", ".join(refs) or "none")
-        print(findings)
+        print_review(findings, options)
     except (ValueError, RuntimeError) as error:
         print(f"Error: {error}")
         sys.exit(1)

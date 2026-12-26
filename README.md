@@ -92,6 +92,31 @@ static check for undefined names cannot establish what happens at runtime.
 Expect a suspected finding pending approval, or a different model response.
 An empty findings list only means the model supplied no candidates.
 
+### Review all saved Python edits
+
+Run `repoguard --changed` from anywhere inside a Git working tree with a HEAD
+commit. For example, stage a change from `x / 2` to `x / 3`, then save
+`x / 0` in the same file. RepoGuard compares the committed divisor 2 with
+the saved divisor 0. The intermediate 3 disappears from that comparison.
+
+```sh
+repoguard --changed --retrieve
+repoguard --changed --context
+```
+
+The first command previews matching references per changed file with Ollama
+off. The second asks local Ollama to review each diff with its own references.
+Omit `--context` for a plain review. Python picks paths from Git metadata and
+requests bounded diffs over one read-only MCP session. The model sees one diff
+at a time. Findings stay unverified. Whole-file validation remains separate.
+
+The CLI reports new, deleted, oversized and inaccessible Python paths with
+reasons. Renames appear as a deletion and an addition. Ignored untracked files
+and non-Python paths are excluded. An empty diff gets no model request. The
+summary counts completed, skipped and failed paths. An incomplete review
+exits 1 so a partial report is visible to scripts. Avoid editing files or
+moving HEAD during the run because reads happen sequentially.
+
 ### Dashboard
 
 Install Node.js 22.12+ for the first build. From the project root run
