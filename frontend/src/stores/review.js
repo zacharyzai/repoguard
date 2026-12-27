@@ -92,6 +92,7 @@ export const useReviewStore = defineStore("review", {
           paths: this.passages.map((item) => item.source),
           model: this.model,
           findings: result.findings,
+          staticReport: result.static_report,
         };
         this.phase = "UNVERIFIED";
       } catch (error) {

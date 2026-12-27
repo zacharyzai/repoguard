@@ -26,7 +26,9 @@ def test_diff_stops_before_model(monkeypatch, tmp_path, capsys, denied):
         else:
             main()
             assert "No changes since HEAD" in capsys.readouterr().out
-        inspect.assert_awaited_once_with(tmp_path.resolve(), "demo.py", diff=True)
+        inspect.assert_awaited_once_with(
+            tmp_path.resolve(), "demo.py", diff=True, checks=True
+        )
         model.assert_not_called()
         direct.assert_not_called()
 

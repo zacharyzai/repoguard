@@ -1,4 +1,5 @@
 import asyncio
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -52,6 +53,22 @@ def test_git_diff(tmp_path: Path, monkeypatch, capsys):
     (tmp_path / "new.py").write_text("pass")
     with pytest.raises(ValueError, match="tracked"):
         repo.get_git_diff("new.py")
+    # Removing a binding changes the meaning of an unchanged use outside the hunk.
+    # The evidence-enabled call must compare complete files but return only the patch.
+    tail = "\n" * 8 + "print(limit)\nprint(previous_issue)\n"
+    source.write_text("limit = 1\n" + tail)
+    git("add", "demo.py")
+    git("commit", "-qm", "define limit")
+    source.write_text("# removed binding\n" + tail)
+    payload = asyncio.run(
+        inspect_repository(tmp_path, "demo.py", diff=True, checks=True)
+    )
+    report = json.loads(payload)
+    assert "print(limit)" not in report["diff"]
+    assert "previous_issue" not in payload
+    hits = report["ruff"]["findings"]
+    assert [(d["rule"], d["line"]) for d in hits] == [("F821", 10)]
+    assert "limit" in hits[0]["message"]
     monkeypatch.setattr("app.mcp.repository_tools.MAX_FILE_SIZE", 5)
     with pytest.raises(ValueError, match="too large"):
         repo.get_git_diff("demo.py")

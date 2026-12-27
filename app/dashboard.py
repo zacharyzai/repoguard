@@ -11,9 +11,10 @@ from urllib.parse import urlsplit
 
 from app.config import MODEL_NAME, OLLAMA_HOST
 from app.llm.ollama_client import OllamaClient
-from app.main import review_context
+from app.main import checked_diff, review_context
 from app.mcp.client import inspect_repository
 from app.mcp.repository_tools import Repository
+from app.validation import format_static, static_review
 
 ASSETS = {
     "/": ("index.html", "text/html"),
@@ -24,20 +25,25 @@ ASSETS = {
 
 def snapshot(
     root: Path, path: str, diff: bool, references: bool
-) -> tuple[str, str, str]:
+) -> tuple[str, str, str, dict | None]:
     """Only the MCP server decides whether a source read is allowed."""
-    code = asyncio.run(inspect_repository(root, path, diff=diff))
+    code = asyncio.run(inspect_repository(root, path, diff=diff, checks=diff))
+    evidence = None
+    versions = []
+    if diff and code.strip():
+        code, evidence = checked_diff(code)
+        versions = [evidence.get("head_sha256"), evidence["sha256"]]
     if not code.strip() and not diff:
         raise ValueError("Source file is empty")
     context = ""
     if references and code.strip():
         context = review_context(root, path, code, diff=diff)
-    payload = json.dumps([path, diff, code, context]).encode()
-    return code, context, hashlib.sha256(payload).hexdigest()
+    payload = json.dumps([path, diff, code, context, *versions]).encode()
+    return code, context, hashlib.sha256(payload).hexdigest(), evidence
 
 
 def preview(root: Path, path: str, diff: bool, references: bool) -> dict:
-    code, context, digest = snapshot(root, path, diff, references)
+    code, context, digest, _ = snapshot(root, path, diff, references)
     return {
         "code": code,
         "references": [json.loads(line) for line in context.splitlines()],
@@ -46,15 +52,25 @@ def preview(root: Path, path: str, diff: bool, references: bool) -> dict:
 
 
 def review(root: Path, path: str, diff: bool, references: bool, expected: str) -> dict:
-    code, context, digest = snapshot(root, path, diff, references)
+    code, context, digest, evidence = snapshot(root, path, diff, references)
     if digest != expected:
         raise ValueError("File or references changed. Refresh the preview and retry.")
     if not code.strip():
         raise ValueError("No changes since HEAD.")
-    client = OllamaClient()
-    analyze = client.analyze_diff if diff else client.analyze_code
+    if evidence is None:
+        evidence = static_review(code)
+    try:
+        client = OllamaClient()
+        analyze = client.analyze_diff if diff else client.analyze_code
+        findings = analyze(code, source_name=path, context=context)
+    except RuntimeError:
+        # Keep completed static observations available when inference fails.
+        findings = "Model review unavailable. Check the local Ollama service."
     return {
-        "findings": analyze(code, source_name=path, context=context),
+        "findings": findings,
+        "origin": "model-suspected",
+        "ruff": evidence,
+        "static_report": format_static(evidence),
         "status": "UNVERIFIED",
     }
 

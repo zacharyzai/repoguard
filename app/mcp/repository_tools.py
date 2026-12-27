@@ -1,5 +1,6 @@
 """Read Python files from a fixed local Git working tree on macOS/Linux."""
 
+import json
 import os
 import subprocess
 from difflib import unified_diff
@@ -69,7 +70,7 @@ class Repository:
             raise ValueError("File too large")
         return data.decode("utf-8")
 
-    def get_git_diff(self, path: str) -> str:
+    def get_git_diff(self, path: str, checks: bool = False) -> str:
         """Compare a supported working file with HEAD, including staged edits."""
         current = self.read_file(path)
         # Read the raw Git object, avoiding repository diff drivers and filters.
@@ -121,4 +122,9 @@ class Repository:
         )
         if len(diff.encode()) > MAX_FILE_SIZE:
             raise ValueError("Diff too large")
+        if checks and diff:
+            # Both full texts stay here. Only the patch and diagnostics cross MCP.
+            from app.validation import static_review
+
+            return json.dumps({"diff": diff, "ruff": static_review(current, original)})
         return diff

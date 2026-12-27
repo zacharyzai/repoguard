@@ -11,6 +11,7 @@ function validReview(row) {
       (field) => typeof row[field] === "string",
     ) &&
     Number.isFinite(row.time) &&
+    (row.staticReport === undefined || typeof row.staticReport === "string") &&
     typeof row.diff === "boolean" &&
     Array.isArray(row.paths) &&
     row.paths.every((path) => typeof path === "string")

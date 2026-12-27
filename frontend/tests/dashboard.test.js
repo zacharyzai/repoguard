@@ -26,7 +26,11 @@ test("the reviewed preview and the selected file stay together", async (t) => {
         snapshot: "hash",
         references: [],
       },
-      "/api/review": { findings: "Check the divisor.", status: "UNVERIFIED" },
+      "/api/review": {
+        findings: "Check the divisor.",
+        status: "UNVERIFIED",
+        static_report: "[tool-detected] 1:8 F821 Undefined name `x`",
+      },
     };
     return Response.json(data[url]);
   });
@@ -37,6 +41,10 @@ test("the reviewed preview and the selected file stay together", async (t) => {
   assert.equal(review.phase, "Ready");
   await review.run();
   assert.equal(review.latest.findings, "Check the divisor.");
+  assert.equal(
+    review.latest.staticReport,
+    "[tool-detected] 1:8 F821 Undefined name `x`",
+  );
   assert.equal(review.phase, "UNVERIFIED");
   assert.deepEqual(calls[2], [
     "/api/review",

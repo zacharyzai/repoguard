@@ -25,14 +25,16 @@ flowchart TD
     P --> M["Local MCP server · read-only tools"]
     M --> S["Permitted source or diff"]
     S -->|optional| R["Rank local Markdown passages"]
-    S --> A["Ollama adapter"]
+    S --> L["Ruff F, B, S via isolated stdin"]
+    S -->|after the static check| A["Ollama adapter"]
+    L -->|tool-detected| T
     R -->|text and line references| A
     A --> Q["Local Qwen"]
-    Q -->|ordinary review| T["Unverified report"]
+    Q -->|model-suspected| T["Report with separate origins"]
     Q -->|whole-file CLI with --validate| F["Structured findings"]
     S -->|same whole-file text| V["Python validator"]
     F --> V
-    V --> L["Ruff F821 via stdin"]
+    L -->|reuse exact file evidence| V
     V -->|approved division fixture only| C["Isolated pytest probe"]
     L --> J["JSON report by finding ID"]
     C --> J
@@ -116,6 +118,34 @@ and non-Python paths are excluded. An empty diff gets no model request. The
 summary counts completed, skipped and failed paths. An incomplete review
 exits 1 so a partial report is visible to scripts. Avoid editing files or
 moving HEAD during the run because reads happen sequentially.
+
+### Read the evidence before the AI review
+
+A developer changes `return price` to `return cost` on line 2 but leaves the
+parameter named `price`. Python first sends the file to Ruff over stdin.
+Ruff parses the text without importing the file. Qwen receives a separate review
+request with the source or patch and any selected references. Its answer can
+disagree with the tool. A typical report excerpt might look like this:
+
+```text
+[tool-detected] 2:12 F821 Undefined name `cost`
+[model-suspected] UNVERIFIED
+The edit may prevent the checkout from displaying a price.
+```
+
+The first line gives the current row, column, rule and diagnostic. The impact
+still needs investigation. The CLI and dashboard separate Ruff observations
+from the entire AI response. With `--validate`, inspect `tool_findings` even
+when the model's `findings` array is empty. Each candidate keeps its origin
+through validation. A match only verifies the narrow predicate in its scope.
+
+Ruff checks Pyflakes (F), Bugbear (B) and security (S) rules in isolated mode.
+An assertion warning, for example, can be expected in a test. Diff reviews
+compare complete files and report unmatched diagnostics relative to HEAD.
+Editing the flagged line can make an existing warning appear new. An unavailable
+baseline leaves current findings unclassified. A tool failure appears in the
+report. Even a clean scan can miss a runtime failure such as division by zero.
+Use `--retrieve` to preview references without linting or calling Ollama.
 
 ### Dashboard
 

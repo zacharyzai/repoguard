@@ -101,6 +101,14 @@ defineExpose({ open });
             <p class="small">
               {{ describe(item.row) }} {{ item.row.paths.join(", ") }}
             </p>
+            <div
+              v-if="item.row.staticReport"
+              class="text-break mb-2"
+              style="white-space: pre-wrap"
+            >
+              {{ item.row.staticReport }}
+            </div>
+            <strong>Model-suspected · UNVERIFIED</strong>
             <ReviewText :findings="item.row.findings" />
           </section>
         </div>

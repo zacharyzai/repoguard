@@ -135,7 +135,10 @@ def test_diff_context(root, monkeypatch, capsys):
     (root / "README.md").write_text("Empty code.strip validation")
     diff = "--- a/main.py\n+++ b/main.py\n@@ -1 +1 @@\n-if not code.strip():\n+pass"
     monkeypatch.setattr(sys, "argv", ["main.py", "--context", "--diff", "main.py"])
-    with patch("app.main.inspect_repository", return_value=diff), \
+    payload = json.dumps({"diff": diff, "ruff": {
+        "sha256": "snapshot", "head_sha256": "head", "findings": [], "error": None,
+    }})
+    with patch("app.main.inspect_repository", return_value=payload), \
             patch("app.main.OllamaClient") as model:
         main()
         review = model.return_value.analyze_diff.call_args

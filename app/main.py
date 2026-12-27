@@ -13,6 +13,7 @@ from app.mcp.client import inspect_repository, repository_session, tool_text
 from app.rag.context_builder import build_context, fit_context
 from app.rag.document_loader import load_documents
 from app.rag.retriever import retrieve, review_query
+from app.validation import format_static, lint, static_review, validate
 
 
 def repository_root(path: Path) -> Path | None:
@@ -27,12 +28,14 @@ def repository_root(path: Path) -> Path | None:
     return None
 
 
-def review_source(path: Path, *, diff: bool = False) -> str:
+def review_source(path: Path, *, diff: bool = False, checks: bool = False) -> str:
     root = repository_root(path)
     if root:
         relative = path.absolute().relative_to(root).as_posix()
         try:
-            return asyncio.run(inspect_repository(root, relative, diff=diff))
+            return asyncio.run(
+                inspect_repository(root, relative, diff=diff, checks=checks)
+            )
         except (OSError, ExceptionGroup) as error:
             raise RuntimeError("MCP repository read failed") from error
     if diff:
@@ -71,8 +74,14 @@ def review_context(root: Path, name: str, code: str, *, diff: bool) -> str:
     return fit_context(code, name, candidates)
 
 
+def checked_diff(payload: str) -> tuple[str, dict]:
+    """Unpack local evidence without forwarding it as model input."""
+    report = json.loads(payload)
+    return report["diff"], report["ruff"]
+
+
 def print_review(findings: str, options: dict[str, str]) -> None:
-    print("Status: UNVERIFIED (AI-generated; no tests or analysis were run)")
+    print("[model-suspected] UNVERIFIED (AI-generated; no tests were run)")
     if "context" in options:
         records = options["context"].splitlines()
         refs = [json.loads(line)["source"] for line in records]
@@ -96,14 +105,20 @@ async def review_changes(root: Path, *, context: bool, preview: bool) -> bool:
                 skipped += 1
                 continue
             try:
-                result = await session.call_tool("get_git_diff", {"path": path})
-                diff = tool_text(result)
+                result = await session.call_tool(
+                    "get_git_diff", {"path": path, "checks": not preview}
+                )
+                payload = tool_text(result)
             except ValueError as error:
                 print(f"Skipped {label}: {error}")
                 skipped += 1
                 continue
-            if not diff.strip():
+            if not payload.strip():
                 continue
+            if preview:
+                diff = payload
+            else:
+                diff, evidence = checked_diff(payload)
             print(f"\nChanges since HEAD: {label}", flush=True)
             try:
                 options = {}
@@ -114,6 +129,7 @@ async def review_changes(root: Path, *, context: bool, preview: bool) -> bool:
                         reviewed += 1
                         continue
                     options["context"] = records
+                print(format_static(evidence), flush=True)
                 if client is None:
                     client = OllamaClient()
                 findings = client.analyze_diff(diff, source_name=path, **options)
@@ -188,12 +204,15 @@ def main() -> None:
                 )
         if not file_path.exists():
             raise ValueError(f"File not found: {file_path}")
-        code = review_source(file_path, diff=args.diff)
+        checking_diff = args.diff and not args.retrieve
+        code = review_source(file_path, diff=args.diff, checks=checking_diff)
         if args.diff and not code.strip():
             print("No changes since HEAD. Skipping AI review.")
             return
         if not code.strip():
             raise ValueError("Source file is empty")
+        if checking_diff:
+            code, evidence = checked_diff(code)
         options = {}
         if args.context or args.retrieve:
             root = repository_root(file_path)
@@ -204,20 +223,32 @@ def main() -> None:
                 print(context or "No matching references within budget.")
                 return
             options["context"] = context
-        client = OllamaClient()
         if args.validate:
-            from app.validation import validate
-
-            reply = client.structured_findings(code, str(file_path), **options)
-            report = validate(
-                code,
-                str(file_path),
-                reply,
-                approval=args.approve_division,
-                image=args.pytest_image,
-            )
+            static = lint(code)
+            try:
+                reply = OllamaClient().structured_findings(
+                    code, str(file_path), **options
+                )
+                report = validate(
+                    code,
+                    str(file_path),
+                    reply,
+                    approval=args.approve_division,
+                    image=args.pytest_image,
+                    static=static,
+                )
+            except (RuntimeError, ValueError):
+                # Preserve independent diagnostics without accepting partial candidates.
+                report = validate(code, str(file_path), "[]", static=static)
+                report["model_error"] = "Model unavailable or response invalid"
+                print(json.dumps(report, indent=2))
+                sys.exit(1)
             print(json.dumps(report, indent=2))
             return
+        if not args.diff:
+            evidence = static_review(code)
+        print(format_static(evidence), flush=True)
+        client = OllamaClient()
         if args.diff:
             findings = client.analyze_diff(code, source_name=str(file_path), **options)
             print("AI Change Review Findings:")

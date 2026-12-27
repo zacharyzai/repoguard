@@ -71,6 +71,8 @@ const markdown = computed(() => {
     row.diff ? "Changes since HEAD" : "Whole file",
     row.model,
     "References supplied: " + (row.paths.join(", ") || "none"),
+    row.staticReport || "",
+    "## Model-suspected · UNVERIFIED",
     row.findings,
   ].join("\n\n");
 });
@@ -119,13 +121,19 @@ function downloadReport() {
   <section class="results" :aria-busy="review.busy">
     <div class="panelhead">
       <svg><use href="#spark" /></svg>
-      <h2>AI review</h2>
+      <h2>Code review</h2>
       <span id="status" role="status" :class="{ warn: review.latest }">{{
         review.phase
       }}</span>
     </div>
     <div v-if="review.latest" id="report">
-      <p>AI-generated · Check each finding against the code.</p>
+      <div v-if="review.latest.staticReport" class="mb-3 pb-2 border-bottom">
+        <strong>Tool-detected · Ruff</strong>
+        <div class="text-break" style="white-space: pre-wrap">
+          {{ review.latest.staticReport }}
+        </div>
+      </div>
+      <p>Model-suspected · Check each AI finding against the code.</p>
       <ReviewText :findings="review.latest.findings" />
       <button id="copy" @click="copyReport">
         <svg><use href="#icon-copy" /></svg>

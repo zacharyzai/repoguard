@@ -67,9 +67,46 @@ Ruff and Git whitespace checks passed. No live model accuracy was measured.
 **Limits.** Git names are enumerated up front. The CLI requests comparisons
 sequentially, including for tracked candidates that turn out to be unchanged.
 Large repositories can take time. A move across paths is a deletion plus an
-addition. Independent reviews cannot establish cross-file behavior. The next
-proposal, pending approval, is to run Ruff before model inference and keep its
-diagnostics separate from model suggestions.
+addition. Independent reviews cannot establish cross-file behavior. Proposal 2
+uses this existing comparison path to identify static diagnostics per file.
+
+## Phase 4 · Ruff before inference (proposal 2)
+
+**Decision.** Run isolated Ruff JSON checks for F, B and S before Ollama in
+ordinary reviews, the dashboard, whole-file validation and batch reviews.
+For example, a developer replaces a guard parameter with an undefined name.
+Ruff supplies F821, its location and message even if Qwen overlooks it. Python
+labels the observation `tool-detected` and the AI response `model-suspected`.
+The model sees the same review input and selected references as before.
+Whole-file validation reuses the digest-matched result. Only the specific
+undefined-name check can receive static verification. B and S diagnostics
+remain observations. A tool failure is reported separately from zero matches.
+
+**Real tools.** Ruff on inert text reported B006 for a mutable default on
+line 1, S101 for an assertion on line 2 and F821 for the unbound name in that
+assertion. A real Git/MCP comparison removed a binding and found F821 on
+line 10 outside the diff. An unrelated existing diagnostic was suppressed.
+The patch returned to the caller omitted both unchanged lines. The browser
+bundle built successfully and all three frontend tests passed.
+
+**Simulations and checks.** Mocked Ollama requests confirmed ordering, separate
+provenance and recovery of local evidence when the model failed. Simulated
+Ruff timeouts and invalid output stayed explicit failures. No live Qwen run or
+accuracy comparison was performed for this change. The Inspector-enabled
+Python run passed 121 tests. Ruff and Git whitespace checks passed.
+
+**Regression caught during documentation.** The first README example reused
+the comparison fixture's guard. Keyword search supplied extra README passages
+and the paired-input assertion failed. A price typo now demonstrates the same
+diagnostic. Rechecking the three real retrieval queries yielded only the rule
+on line 3. The historical live model numbers remain unchanged.
+
+**Limits and next step.** The HEAD comparison matches equal lines by relative
+position in matching blocks plus column, rule and message. Rewritten lines can
+make old warnings appear new. A rule hit alone cannot establish exploitability
+or reachability. Should a security warning count if the code path is unreachable?
+Proposal 3, pending approval, is to define hand labels and compare Ruff alone,
+the model alone and their combined output on separate buggy and safe edits.
 
 ## Remaining questions within Phase 4
 

@@ -4,6 +4,8 @@ import hashlib
 import json
 import subprocess
 import sys
+from collections import Counter
+from difflib import SequenceMatcher
 from pathlib import Path
 
 from app.validation_runner import Status, run_scenario
@@ -15,7 +17,7 @@ RUFF = [
     "--no-cache",
     "--ignore-noqa",
     "--select",
-    "F821",
+    "F,B,S",
     "--output-format",
     "json",
     "--stdin-filename",
@@ -57,7 +59,11 @@ def parse_findings(reply: str, lines: int) -> list[dict]:
 
 def lint(source: str) -> tuple[dict, list]:
     """Ruff parses stdin only. Never discover repository settings or apply fixes."""
-    record = {"argv": RUFF, "timeout_seconds": 10}
+    record = {
+        "argv": RUFF,
+        "timeout_seconds": 10,
+        "sha256": hashlib.sha256(source.encode()).hexdigest(),
+    }
     try:
         result = subprocess.run(
             RUFF,
@@ -82,7 +88,10 @@ def lint(source: str) -> tuple[dict, list]:
         for d in diagnostics:
             if not isinstance(d["code"], str) or not isinstance(d["message"], str):
                 raise ValueError("Invalid diagnostic")
-            if type(d["location"]["row"]) is not int:
+            if any(
+                type(d["location"][axis]) is not int or d["location"][axis] < 1
+                for axis in ("row", "column")
+            ):
                 raise ValueError("Invalid location")
         return record, diagnostics
     except subprocess.TimeoutExpired as exc:
@@ -91,22 +100,99 @@ def lint(source: str) -> tuple[dict, list]:
             "stdout": (exc.stdout or b"").decode(errors="replace"),
             "stderr": (exc.stderr or b"").decode(errors="replace"),
         }, []
-    except (OSError, ValueError, TypeError, KeyError, RecursionError) as exc:
-        return record | {"error": str(exc)}, []
+    except OSError:
+        return record | {"error": "Cannot start Ruff in the project environment"}, []
+    except (ValueError, TypeError, KeyError, RecursionError):
+        return record | {"error": "Invalid Ruff response"}, []
 
 
-def validate(source: str, path: str, reply: str, *, approval=None, image=None) -> dict:
+def tool_findings(diagnostics: list[dict]) -> list[dict]:
+    return [
+        dict(
+            origin="tool-detected",
+            tool="ruff",
+            rule=d["code"],
+            line=d["location"]["row"],
+            column=d["location"]["column"],
+            message=d["message"],
+        )
+        for d in diagnostics
+    ]
+
+
+def static_review(source: str, baseline: str | None = None) -> dict:
+    """Compare two complete snapshots. Never lint unified diff markup."""
+    record, diagnostics = lint(source)
+    evidence = {
+        "sha256": record["sha256"],
+        "findings": [],
+        "error": record.get("error"),
+    }
+    if baseline is not None:
+        evidence["head_sha256"] = hashlib.sha256(baseline.encode()).hexdigest()
+    if evidence["error"]:
+        return evidence
+    existing = Counter()
+    if baseline is not None:
+        prior, previous = lint(baseline)
+        if "error" in prior or any(d["code"] == "invalid-syntax" for d in previous):
+            evidence["error"] = "HEAD comparison unavailable"
+        else:
+            # Map equal blocks to their new rows, including lines shifted by insertions.
+            matcher = SequenceMatcher(None, baseline.splitlines(), source.splitlines())
+            rows = {
+                old + offset + 1: new + offset + 1
+                for old, new, size in matcher.get_matching_blocks()
+                for offset in range(size)
+            }
+            for d in previous:
+                loc = d["location"]
+                existing[
+                    rows.get(loc["row"]), loc["column"], d["code"], d["message"]
+                ] += 1
+    unmatched = []
+    for d in diagnostics:
+        loc = d["location"]
+        key = (loc["row"], loc["column"], d["code"], d["message"])
+        if existing[key]:
+            existing[key] -= 1
+            continue
+        unmatched.append(d)
+    evidence["findings"] = tool_findings(unmatched)
+    return evidence
+
+
+def format_static(evidence: dict) -> str:
+    """Present evidence separately from any model-written prose."""
+    lines = []
+    if evidence["error"]:
+        lines.append(f"Ruff incomplete: {evidence['error']} (current results only)")
+    elif "head_sha256" in evidence:
+        lines.append(f"Ruff: {len(evidence['findings'])} new diagnostics vs HEAD")
+    else:
+        lines.append(f"Ruff: {len(evidence['findings'])} diagnostics")
+    for hit in evidence["findings"]:
+        lines.append(
+            f"[tool-detected] {hit['line']}:{hit['column']} "
+            f"{hit['rule']} {hit['message']}"
+        )
+    return "\n".join(lines)
+
+
+def validate(
+    source: str, path: str, reply: str, *, approval=None, image=None, static=None
+) -> dict:
     digest = hashlib.sha256(source.encode()).hexdigest()
     items = parse_findings(reply, source.count("\n") + int(not source.endswith("\n")))
     findings = []
     results = []
-    methods = {}
-    diagnostics = []
-    if any(item["kind"] != "other" for item in items):
-        methods["ruff"], diagnostics = lint(source)
+    record, diagnostics = lint(source) if static is None else static
+    if record["sha256"] != digest:
+        raise ValueError("Ruff input changed before validation")
+    methods = {"ruff": record}
     for index, item in enumerate(items, 1):
         finding_id = f"F{index}"
-        findings.append(dict(id=finding_id, **item))
+        findings.append(dict(id=finding_id, origin="model-suspected", **item))
         status, reason, method = Status.SUSPECTED, "No supported check", None
         if item["kind"] != "other":
             method = "ruff"
@@ -151,5 +237,10 @@ def validate(source: str, path: str, reply: str, *, approval=None, image=None) -
             )
         )
     return dict(
-        path=path, sha256=digest, findings=findings, validation=results, methods=methods
+        path=path,
+        sha256=digest,
+        findings=findings,
+        validation=results,
+        methods=methods,
+        tool_findings=tool_findings(diagnostics),
     )

@@ -66,7 +66,11 @@ def test_diff_review_uses_previewed_references(repo):
     record = {"source": "README.md:1", "text": "Divide by two."}
     context = json.dumps(record)
     with (
-        patch("app.dashboard.inspect_repository", return_value=diff) as read,
+        patch("app.dashboard.inspect_repository", return_value=json.dumps({
+            "diff": diff, "ruff": {
+                "sha256": "new", "head_sha256": "old", "findings": [], "error": None,
+            },
+        })) as read,
         patch("app.dashboard.review_context", return_value=context) as retrieve,
         patch("app.dashboard.OllamaClient") as model,
     ):
@@ -80,11 +84,15 @@ def test_diff_review_uses_previewed_references(repo):
         retrieve.return_value = context
         model.return_value.analyze_diff.return_value = "Check the divisor."
         result = review(repo, "example.py", True, True, data["snapshot"])
-        read.assert_awaited_with(repo, "example.py", diff=True)
+        read.assert_awaited_with(repo, "example.py", diff=True, checks=True)
         model.return_value.analyze_diff.assert_called_once_with(
             diff, source_name="example.py", context=context
         )
-        assert result == {"status": "UNVERIFIED", "findings": "Check the divisor."}
+        assert result["status"] == "UNVERIFIED"
+        assert result["origin"] == "model-suspected"
+        assert result["findings"] == "Check the divisor."
+        assert result["ruff"]["findings"] == []
+        assert "0 new" in result["static_report"]
 
 
 def test_clean_diff_skips_model(repo):

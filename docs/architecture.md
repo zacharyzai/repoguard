@@ -18,24 +18,30 @@ sequenceDiagram
     participant Q as Local Ollama
     participant V as Validator
     Dev->>P: Preview Git diff with references
-    P->>M: get_git_diff(review.py)
-    M-->>P: HEAD vs working text
+    P->>M: get_git_diff(review.py, checks=true)
+    M->>M: Run Ruff on HEAD and working text
+    M-->>P: Patch, hashes and static observations
     P->>R: Search additions and removals
     R-->>P: Blank input rule, physical line 3
     P-->>Dev: Diff, references and preview fingerprint
     Dev->>P: Run review
-    P->>P: Rebuild and compare preview
+    P->>M: Refresh checked diff
+    M-->>P: Recomputed patch and evidence
+    P->>P: Compare preview fingerprint
     P->>Q: Diff and untrusted reference text
-    Q-->>Dev: Unverified prose via Python
+    Q-->>P: Unverified prose
+    P-->>Dev: Separate tool observations and model suspicions
     Dev->>P: CLI --validate --context review.py
     P->>M: read_file(review.py)
     M-->>P: Current whole file
     P->>R: Search current text
     R-->>P: Bounded passages, possibly empty
+    P->>V: Run Ruff on the whole file first
+    V-->>P: Diagnostics and reviewed digest
     P->>Q: File, references and response schema
     Q-->>P: Candidate findings
     P->>V: Identical file text and parsed candidates
-    V->>V: Run isolated Ruff check over stdin
+    V->>V: Reuse the pre-inference diagnostics for this digest
     V-->>Dev: JSON with per-finding evidence via CLI
 ```
 
@@ -109,6 +115,30 @@ Ollama receives selected text and has no MCP client or command interface.
 
 The adapter uses an 8,192-token context window. Bytes are a rough proxy for the
 model's tokens. A permitted input can still leave too little room for a reply.
+
+## Static evidence before inference
+
+For a whole file, Python runs Ruff once on the same UTF-8 text that will
+reach Ollama. For a diff, the CLI, batch reviewer and dashboard ask MCP for
+`get_git_diff` with `checks=true`. This opts into a JSON envelope containing
+the same bounded patch plus the Ruff report. Ordinary MCP clients still receive
+the plain patch by default. The server lints the two complete texts already
+used to produce the patch. Neither historical file bodies nor Ruff output
+are appended to Ollama's request. This keeps the two observations independent.
+
+The [checker](../app/validation.py) uses isolated JSON mode on stdin with
+F, B and S enabled, a ten-second timeout per invocation, no cache and no fixes.
+It ignores inline suppressions. Paths, arguments and tests cannot come from
+a model reply. An incomplete tool check is displayed separately from a clean one.
+
+Consider deleting a definition above an unchanged use. Ruff can flag the use
+outside the patch. Python aligns unchanged blocks from HEAD to their current
+rows and matches by column, rule and message. It consumes each previous hit
+once, so an extra identical occurrence can still appear. This is a textual
+approximation. Rewrites and repeated blocks can make correspondence ambiguous.
+An unreadable baseline result or invalid HEAD syntax disables newness claims.
+The dashboard fingerprints both full versions for checked diffs in addition
+to the preview text, path, mode and references.
 
 ## What a verified finding means
 

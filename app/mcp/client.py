@@ -30,7 +30,12 @@ def tool_text(result: CallToolResult) -> str:
 
 
 async def inspect_repository(
-    root: Path, path: str | None = None, *, diff: bool = False, structure: bool = False
+    root: Path,
+    path: str | None = None,
+    *,
+    diff: bool = False,
+    structure: bool = False,
+    checks: bool = False,
 ) -> str:
     if structure and (diff or path is not None):
         raise ValueError("--structure takes only a repository root")
@@ -41,8 +46,11 @@ async def inspect_repository(
             tool = "get_repository_structure" if structure else "list_files"
             result = await session.call_tool(tool, {})
         else:
+            arguments = {"path": path}
+            if diff and checks:
+                arguments["checks"] = True
             result = await session.call_tool(
-                "get_git_diff" if diff else "read_file", {"path": path}
+                "get_git_diff" if diff else "read_file", arguments
             )
     return tool_text(result)
 
