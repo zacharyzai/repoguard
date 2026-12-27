@@ -24,6 +24,120 @@ runner outcomes, including timeouts. Browser store tests exercise saved reports,
 preview changes and failures. No generated fix or proposed test contributed to
 the counts. Review examples remained text.
 
+## Paired change benchmark
+
+**When does a second reviewer help?** A developer replaces subtraction with
+addition in a discount calculation. The patch still uses valid Python names.
+Ruff was quiet, while local Qwen identified the incorrect computation on
+line 3. In the safe companion, the developer adds a negative discount instead.
+Qwen's reply for that patch failed the output contract. Silence would hide the
+difference between recognizing a safe edit and failing to give a usable answer.
+
+[Labeled pairs](../evaluations/change_cases.json) ·
+[Runner and scoring](../evaluations/benchmark_changes.py) ·
+[Recorded case results](../evaluations/change_run.jsonl) ·
+[Independent scoring tests](../tests/test_change_benchmark.py)
+
+### Live observations
+
+One local run used 32 synthetic edits across 16 starting files. Each starting
+file has one buggy and one safe variant. Labels and reasons were written
+before inference by the assistant implementing the benchmark. They have not
+had independent human adjudication. Each of eight categories contributes
+two positive and two negative examples.
+
+| Reviewer | Exact detections / 16 bugs | False alarms / 16 safe edits | Explicit unknown / 32 | Invalid / 32 | Median / mean seconds per edit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ruff | 8/16 (50%) | 1/16 (6.25%) | n/a | 0/32 | 0.0369 / 0.0382 |
+| Qwen | 5/16 (31.25%) | 3/16 (18.75%) | 0/32 | 17/32 | 3.2028 / 3.5705 |
+| Both, either can flag | 11/16 (68.75%) | 3/16 (18.75%) | 0/32 | 15/32 | 3.2368 / 3.6087 |
+
+**The model correctly classified zero safe controls.** It produced three alerts
+and 13 invalid replies on the 16 controls. The false alarm rate alone obscures
+those 13 unusable answers. On buggy edits Qwen raised 12 valid alerts. Five
+matched the defect and line, seven missed the category or location and four
+responses were invalid. A model reply on the dictionary-default example
+identified the issue but cited the mutation on line 2 instead of the default
+on line 1. The strict score gives that reply no credit.
+
+Ruff and Qwen both matched the two optimization-sensitive assertion regressions.
+Qwen alone matched the discount, upper-bound and empty-average regressions.
+Combining the two reports added three exact matches over Ruff alone, two extra
+false alarms and 15 unusable cases. The combined result still missed five
+regressions. Both missed the literal zero divisor. The prior approved division
+probe exercised a different fixture and supplied no benchmark evidence.
+
+One control deliberately keeps an explicit check for nonpositive integers and
+adds a redundant assertion. Under optimization the assertion disappears and
+the check remains. Both reviewers flagged the edit. Ruff's S101 accurately
+identifies an assertion. Calling it an introduced behavioral defect would be a
+false alarm under the stated label. Qwen also flagged equivalent rewrites of
+the blank-string and balance checks. Inspect the paired cases before relying
+on the totals.
+
+### Protocol and scoring
+
+1. Python constructs each saved file in memory by replacing the indicated
+   line in the original text. Seed 42 shuffles the order. None of these snippets
+   are imported, run, evaluated as Python expressions or used as pytest tests.
+2. The production static comparison lints both texts with isolated Ruff F, B and S
+   rules and subtracts pre-existing diagnostics. F821 maps to undefined name,
+   B006 to shared default, B023 to late binding and S101 to assertion guard.
+   Other diagnostics can trigger a false alarm. An empty result means quiet.
+3. The Ollama adapter sends one anonymous unified patch per edit to the
+   loopback service. Qwen gets the same category vocabulary on every request.
+   Labels, case IDs, reasons and tool output stay out of the prompt. No reference
+   documents are supplied. This tests an experimental single-defect JSON prompt
+   rather than trying to score arbitrary CLI prose. Model decisions remain
+   unverified. No model adjudicator, retries or post-run relabeling were used.
+4. The combined score takes the union of those same two outputs for each edit.
+   One matching alert suffices even if another is wrong. Duplicates count once
+   per edit. A Ruff alert survives an invalid model answer. This explains the
+   difference between 17 invalid model responses and 15 invalid combined results.
+   The combined arm reuses the two independent measurements. It has no third
+   inference pass or special rule for resolving disagreements.
+5. Detection requires the expected category **and** the one-based current-file
+   line. Any alert on a labeled safe edit counts as one false alarm. Incorrect
+   alerts on buggy edits miss the target and do not enter the safe denominator.
+   A valid `unknown` requires line 0, as does `safe`. Malformed JSON, duplicate
+   fields, extra keys and inconsistent locations are invalid. Invalid, unknown
+   and unavailable results stay in their denominators. All 32 calls ended
+   normally and the run recorded zero service or tool errors.
+
+**Latency and scope.** Local macOS arm64, Ruff 0.17.8, Ollama 0.40.26,
+`qwen2.5-coder:7b`, temperature 0.1, context 8,192, seed 42, 96-token output
+cap. Wall timing includes both Ruff invocations per edit, and the model adapter
+request including any loading. Combined time sums the two durations per edit
+before computing the median. It excludes Git, MCP, display and benchmark scoring.
+The first model call took 12.88 s. The run made 32 requests, once per patch.
+
+These are paired development examples, with similar patterns, explicit
+requirements and a taxonomy chosen for the cases. Matching fields cannot
+prove an explanation. The compact prompt permits only one alert, whereas Ruff
+can return several. The stored results omit raw replies, so malformed outputs
+can be counted but their individual formatting mistakes cannot be reconstructed.
+This run provides no general accuracy estimate or threshold for automatic blocking.
+
+### Reproduce the comparison
+
+Run from a trusted checkout with the installed virtual environment. The first
+command checks the archived scores against the corpus hash and case records.
+The second uses real Ruff locally without requesting inference. The last
+requires the local model to be installed and Ollama to be running. Redirect
+to a fresh filename to preserve the original results.
+
+```sh
+.venv/bin/python -B -m pytest -q tests/test_change_benchmark.py -k saved_run
+.venv/bin/python -B -m evaluations.benchmark_changes
+.venv/bin/python -B -m evaluations.benchmark_changes --live > /tmp/repoguard-comparison.jsonl
+```
+
+The first JSON line records the corpus digest, tag and seed. The next 32
+contain bounded classifications, rule codes and times. The final lines hold
+the aggregate counts. Service failures are recorded separately. Check this
+field before reporting any comparison. Unit tests use fake model replies to
+check the adapter, scoring and errors. The table above uses live calls only.
+
 ## Phase 4 isolation audit
 
 **Live comparison complete for the approved pair.** The developer approved

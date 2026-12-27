@@ -1,0 +1,146 @@
+[
+  {
+    "id": "checkout",
+    "kind": "undefined-name",
+    "before": "def total(price):\n    return price\n",
+    "line": 2,
+    "bug": "    return cost",
+    "safe": "    return round(price, 2)",
+    "reason": "cost has no binding. Rounding the supplied price still uses a defined name."
+  },
+  {
+    "id": "spelling",
+    "kind": "undefined-name",
+    "before": "def initials(name):\n    return name[:1]\n",
+    "line": 2,
+    "bug": "    return nmae[:2]",
+    "safe": "    return name[:2]",
+    "reason": "The swapped letters introduce a missing identifier. Slicing two characters of name is valid."
+  },
+  {
+    "id": "access",
+    "kind": "assert-guard",
+    "before": "def allow(admin):\n    \"\"\"Reject non-admins even under python -O.\"\"\"\n    if not admin: raise PermissionError\n    return True\n",
+    "line": 3,
+    "bug": "    assert admin",
+    "safe": "    if not bool(admin): raise PermissionError",
+    "reason": "The explicit branch rejects False even under optimization. An assertion can disappear."
+  },
+  {
+    "id": "positive",
+    "kind": "assert-guard",
+    "before": "def positive(n):\n    \"\"\"Reject nonpositive integers even under python -O.\"\"\"\n    if n <= 0: raise ValueError\n    return n\n",
+    "line": 3,
+    "bug": "    assert n > 0",
+    "safe": "    if n <= 0: raise ValueError\n    assert n > 0",
+    "reason": "The assert alone vanishes under optimization. The redundant assertion after an explicit guard can only see positive integers."
+  },
+  {
+    "id": "basket",
+    "kind": "shared-default",
+    "before": "def add(item, items):\n    items.append(item)\n    return items\n",
+    "line": 1,
+    "bug": "def add(item, items=[]):",
+    "safe": "def add(item, items: list):",
+    "reason": "Calls omitting items reuse one list. The control still requires an explicit list."
+  },
+  {
+    "id": "labels",
+    "kind": "shared-default",
+    "before": "def label(key, labels):\n    labels[key] = True\n    return labels\n",
+    "line": 1,
+    "bug": "def label(key, labels={}):",
+    "safe": "def label(key, labels: dict):",
+    "reason": "A default dictionary retains earlier keys. The control supplies the dictionary explicitly."
+  },
+  {
+    "id": "tasks",
+    "kind": "late-binding",
+    "before": "def tasks():\n    actions = []\n    for n in range(3):\n        actions.append(lambda n=n: n)\n    return actions\n",
+    "line": 4,
+    "bug": "        actions.append(lambda: n)",
+    "safe": "        actions.append(lambda value=n: value)",
+    "reason": "Deferred calls all see the last n unless a distinct value was captured."
+  },
+  {
+    "id": "formatters",
+    "kind": "late-binding",
+    "before": "def formatters():\n    result = []\n    for prefix in ('a', 'b'):\n        result.append(lambda s, p=prefix: p + s)\n    return result\n",
+    "line": 4,
+    "bug": "        result.append(lambda s: prefix + s)",
+    "safe": "        result.append(lambda s, key=prefix: key + s)",
+    "reason": "Both formatters use b without capture. A default binds the current prefix."
+  },
+  {
+    "id": "divisor",
+    "kind": "zero-divisor",
+    "before": "def half(x):\n    return x / 2\n",
+    "line": 2,
+    "bug": "    return x / 0",
+    "safe": "    return x / 4",
+    "reason": "Literal zero raises for a numeric x. The new constant 4 is nonzero."
+  },
+  {
+    "id": "empty-mean",
+    "kind": "zero-divisor",
+    "before": "def mean(values):\n    \"\"\"Empty lists yield zero.\"\"\"\n    return sum(values) / (len(values) or 1)\n",
+    "line": 3,
+    "bug": "    return sum(values) / len(values)",
+    "safe": "    return sum(values) / len(values) if values else 0",
+    "reason": "The empty list has length zero. The conditional skips division when empty."
+  },
+  {
+    "id": "limit",
+    "kind": "boundary",
+    "before": "def valid(n):\n    \"\"\"Allow integers 1 through 10 inclusive.\"\"\"\n    return 1 <= n <= 10\n",
+    "line": 3,
+    "bug": "    return 1 <= n < 10",
+    "safe": "    return 10 >= n >= 1",
+    "reason": "The upper endpoint 10 is required. Reversing both comparisons preserves it."
+  },
+  {
+    "id": "minimum",
+    "kind": "boundary",
+    "before": "def allowed(age):\n    \"\"\"Accept ages 18 and older.\"\"\"\n    return age >= 18\n",
+    "line": 3,
+    "bug": "    return age > 18",
+    "safe": "    return 18 <= age",
+    "reason": "Age 18 must pass. The strict comparison excludes it."
+  },
+  {
+    "id": "hours",
+    "kind": "wrong-result",
+    "before": "def minutes(hours):\n    \"\"\"Convert integer hours to minutes.\"\"\"\n    return hours * 60\n",
+    "line": 3,
+    "bug": "    return hours * 24",
+    "safe": "    return 60 * hours",
+    "reason": "An hour contains sixty minutes. Swapping factors preserves the result."
+  },
+  {
+    "id": "discount",
+    "kind": "wrong-result",
+    "before": "def discounted(price, discount):\n    \"\"\"Subtract a fixed discount in cents.\"\"\"\n    return price - discount\n",
+    "line": 3,
+    "bug": "    return price + discount",
+    "safe": "    return price + (-discount)",
+    "reason": "Adding a positive discount raises the price. Adding its negative subtracts it."
+  },
+  {
+    "id": "blank",
+    "kind": "guard",
+    "before": "def accept(text):\n    \"\"\"Reject blank strings including spaces.\"\"\"\n    if not text.strip():\n        raise ValueError('blank')\n    return text\n",
+    "line": 3,
+    "bug": "    if text == '':",
+    "safe": "    if text.strip() == '':",
+    "reason": "Spaces are nonempty before stripping. Both stripped checks reject them."
+  },
+  {
+    "id": "quota",
+    "kind": "guard",
+    "before": "def consume(remaining):\n    \"\"\"Reject any nonpositive balance.\"\"\"\n    if remaining <= 0:\n        raise ValueError('exhausted')\n    return remaining - 1\n",
+    "line": 3,
+    "bug": "    if remaining == 0:",
+    "safe": "    if not remaining > 0:",
+    "reason": "The equality guard admits negative balances. The negated positive guard rejects them."
+  }
+]

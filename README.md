@@ -220,10 +220,16 @@ where evidence helps. It cannot measure a prompt improvement.
 | Offline retrieval | Precision@1 1.000, precision@3 0.411, recall@3 0.983 | 30 answerable development queries. Median 2.540 ms including loading. |
 | Live plain diff vs. with references | Each detected 1/1 regression. False alarms were 1/2 and 2/2 respectively. | Three hand-scored patches. Mean calls took 98.72 s and 89.97 s. |
 | Live structured prompt comparison | Each prompt detected 0/2 regressions and flagged 0/3 safe edits. | All 18 responses were inconclusive or invalid. Median latency ranged from 11.58 to 14.82 s. |
+| [Paired change benchmark](docs/evaluation.md#paired-change-benchmark) | Ruff caught 8/16 labeled bugs, Qwen 5/16 and their union 11/16. They flagged 1, 3 and 3 of 16 safe edits, respectively. | Qwen gave 17 invalid replies, including 13 on safe edits. The model used an experimental JSON prompt. |
 
 The [evaluation guide](docs/evaluation.md) explains the denominators, model
 failures and rerun commands. These small runs do not establish accuracy on
 other projects or an improvement from adding documentation.
+
+Run `python -B -m evaluations.benchmark_changes` for Ruff alone or add
+`--live` for the local model comparison. The benchmark reads synthetic
+patches as text. See the [recorded per-edit results](evaluations/change_run.jsonl)
+for the predictions and elapsed times used in the table.
 
 ## Limits and next steps
 

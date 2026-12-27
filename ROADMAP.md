@@ -105,8 +105,45 @@ on line 3. The historical live model numbers remain unchanged.
 position in matching blocks plus column, rule and message. Rewritten lines can
 make old warnings appear new. A rule hit alone cannot establish exploitability
 or reachability. Should a security warning count if the code path is unreachable?
-Proposal 3, pending approval, is to define hand labels and compare Ruff alone,
-the model alone and their combined output on separate buggy and safe edits.
+
+## Phase 4 · paired change benchmark (proposal 3)
+
+**Decision.** Keep tool observations and model suspicions separate. When a
+developer changes a discount calculation from subtraction to addition, Python
+compares the full versions with Ruff and sends only an anonymous patch to
+local Qwen. In the live run Qwen matched the arithmetic defect and line 3,
+while Ruff stayed quiet. On the related safe rewrite Qwen gave an unusable
+answer. Keep that failure in the denominator.
+
+**Live measurements.** The [paired experiment](docs/evaluation.md#paired-change-benchmark)
+used 16 hand-labeled regressions and 16 controls. One Qwen request per change,
+real local Ruff on both texts and a combined view reusing both outputs.
+The [case records](evaluations/change_run.jsonl) retain individual times.
+
+| Mode | Exact bug and line | False alarms | Explicit unknown | Invalid | Median seconds |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ruff | 8/16 | 1/16 | n/a | 0/32 | 0.0369 |
+| Qwen | 5/16 | 3/16 | 0/32 | 17/32 | 3.2028 |
+| Either reviewer | 11/16 | 3/16 | 0/32 | 15/32 | 3.2368 |
+
+**Bad outcomes.** Qwen classified no safe case correctly. Thirteen controls
+were invalid and three raised alarms. Both reviewers missed the literal zero
+divisor. Ruff correctly spotted an assertion behind an existing check, but the
+edit preserved the required behavior. Count this as a regression false alarm.
+The combined mode adds three localized hits and two false alarms to Ruff.
+One run on related synthetic cases with a constrained prompt cannot establish
+production accuracy. Keep the experiment separate from ordinary CLI behavior.
+
+**Trusted checks.** All 138 Python tests passed with the external Inspector
+enabled. The scoring tests use artificial predictions, mocked model transport,
+an offline Ruff run and recalculation of the stored measurements. The live
+numbers above come from local tools and inference only. The fixture texts
+never ran. Ruff and Git whitespace checks passed.
+
+**Open question.** How often would an independent reviewer accept the defect
+labels and target lines? Review the unusable outputs on fresh controls before
+adopting any quality gate. Proposal 4, a bounded read-only context loop,
+requires separate approval. No model-directed tools were added.
 
 ## Remaining questions within Phase 4
 
