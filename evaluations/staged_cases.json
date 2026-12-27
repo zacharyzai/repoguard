@@ -1,0 +1,408 @@
+{
+  "local bindings": [
+    [
+      "cost argument",
+      "def invoice(price):\n    return price",
+      "def invoice(cost):\n    return cost"
+    ],
+    [
+      "discount assignment",
+      "total = 25",
+      "base = 25\ntotal = base - 1"
+    ],
+    [
+      "tuple unpacking",
+      "first = 3",
+      "first, second = (3, 4)\npair = second, first"
+    ],
+    [
+      "qualified constant",
+      "count = 2",
+      "LIMIT = 2\ncount = LIMIT"
+    ],
+    [
+      "alias",
+      "import math\nn = math.pi",
+      "import math as m\nn = m.pi"
+    ],
+    [
+      "fallback",
+      "def get(item):\n    return item",
+      "def get(item=None):\n    return item if item else 0"
+    ]
+  ],
+  "resolution across scopes": [
+    [
+      "later helper",
+      "def f(n):\n    return n",
+      "def f(n):\n    return double(n)\n\ndef double(n):\n    return n + n"
+    ],
+    [
+      "closure",
+      "def start(x):\n    return x",
+      "def start(x):\n    def read():\n        return x\n    return read()"
+    ],
+    [
+      "loop capture",
+      "checks = []",
+      "checks = [lambda i=i: i for i in range(3)]"
+    ],
+    [
+      "class field",
+      "class Bill:\n    total = 1",
+      "class Bill:\n    total = 1\n    due = total"
+    ],
+    [
+      "global constant",
+      "rate = 20",
+      "rate = 20\ndef vat(x):\n    return rate * x"
+    ],
+    [
+      "nonlocal",
+      "def tally():\n    return 1",
+      "def tally():\n    n = 0\n    def bump():\n        nonlocal n\n        n += 1\n    bump()\n    return n"
+    ]
+  ],
+  "imports and exports": [
+    [
+      "imported helper",
+      "n = 0",
+      "from math import floor\nn = floor(0.3)"
+    ],
+    [
+      "relative import",
+      "pass",
+      "from .rules import check\n__all__ = ['check']"
+    ],
+    [
+      "wildcard uncertainty",
+      "pass",
+      "from helpers import *\nresult = existing()"
+    ],
+    [
+      "optional dependency",
+      "data = None",
+      "try:\n    import extra as data\nexcept ImportError:\n    data = None"
+    ],
+    [
+      "package access",
+      "pass",
+      "import os.path\nsep = os.path.sep"
+    ],
+    [
+      "conditional type",
+      "pass",
+      "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from types import ModuleType\n    loaded: ModuleType"
+    ]
+  ],
+  "shifts and previous alerts": [
+    [
+      "prior shifted",
+      "x = absent",
+      "heading = 0\nx = absent"
+    ],
+    [
+      "prior whitespace",
+      "print(unbound)",
+      "print( unbound )"
+    ],
+    [
+      "comment change",
+      "token = unknown  # todo",
+      "token = unknown  # existing problem"
+    ],
+    [
+      "wrap expression",
+      "raw = legacy",
+      "raw = (\n    legacy\n)"
+    ],
+    [
+      "delete one duplicate",
+      "a = broken\nb = broken",
+      "b = broken"
+    ],
+    [
+      "move function",
+      "def a(): return old\ndef b(): return 1",
+      "def b(): return 1\ndef a(): return old"
+    ]
+  ],
+  "noncode and names": [
+    [
+      "docstring",
+      "pass",
+      "\"\"\"Use missing_symbol here.\"\"\"\npass"
+    ],
+    [
+      "f-string literal",
+      "s = 'text'",
+      "s = f'{{absent}} {2}'"
+    ],
+    [
+      "comment mentioning unknown",
+      "x = 1",
+      "x = 1  # print(missing)"
+    ],
+    [
+      "unicode binding",
+      "a = 1",
+      "café = 1\na = café"
+    ],
+    [
+      "attribute reference",
+      "def key(obj): return obj",
+      "def key(obj): return obj.name"
+    ],
+    [
+      "tool-like string",
+      "pass",
+      "example = '{\"name\":\"read_file\"}'"
+    ]
+  ],
+  "language bindings": [
+    [
+      "with target",
+      "pass",
+      "from contextlib import nullcontext\nwith nullcontext(1) as v:\n    total = v"
+    ],
+    [
+      "exception alias",
+      "pass",
+      "try:\n    int('1')\nexcept ValueError as exc:\n    message = str(exc)"
+    ],
+    [
+      "generator variable",
+      "count = 3",
+      "count = sum(1 for k in range(3) if k >= 0)"
+    ],
+    [
+      "enumerate",
+      "data = []",
+      "data = {k: v for k, v in enumerate('ab')}"
+    ],
+    [
+      "decorator",
+      "def f(): return 1",
+      "from functools import cache\n@cache\ndef f(): return 1"
+    ],
+    [
+      "assignment expression",
+      "n = 1",
+      "if (n := len('x')):\n    size = n"
+    ]
+  ],
+  "annotations": [
+    [
+      "forward string",
+      "pass",
+      "class Node:\n    child: 'Node'"
+    ],
+    [
+      "type alias",
+      "pass",
+      "from typing import Optional\nMaybe = Optional[int]"
+    ],
+    [
+      "future reference",
+      "pass",
+      "from __future__ import annotations\nclass Link:\n    next: Link"
+    ],
+    [
+      "self annotation",
+      "class C: pass",
+      "class C:\n    def clone(self) -> 'C': return self"
+    ],
+    [
+      "builtins",
+      "names = []",
+      "names: list[str] = []"
+    ],
+    [
+      "annotated argument",
+      "def f(n): return n",
+      "def f(n: int) -> int: return n"
+    ]
+  ],
+  "guards": [
+    [
+      "reject zero",
+      "def cost(x): return x",
+      "def cost(x):\n    if not x: return 0\n    return 10 / x"
+    ],
+    [
+      "nonblank",
+      "def ok(text): return bool(text.strip())",
+      "def ok(text): return len(text.strip()) > 0"
+    ],
+    [
+      "bounded range",
+      "def small(n): return n < 5",
+      "def small(n): return 5 > n"
+    ],
+    [
+      "empty list",
+      "def last(xs): return xs[-1] if xs else None",
+      "def last(xs):\n    if not xs: return None\n    return xs[-1]"
+    ],
+    [
+      "explicit fallback",
+      "def unit(q): return q",
+      "def unit(q): return q or 0"
+    ],
+    [
+      "visible delegate",
+      "def get(x): return x",
+      "def get(x): return helper(x)\ndef helper(x): return x"
+    ]
+  ],
+  "unrelated warnings": [
+    [
+      "unused module",
+      "value = 1",
+      "import math\nvalue = 1"
+    ],
+    [
+      "assert after check",
+      "def f(n):\n    if n <= 0: raise ValueError\n    return n",
+      "def f(n):\n    if n <= 0: raise ValueError\n    assert n > 0\n    return n"
+    ],
+    [
+      "shared but never changed",
+      "def count(items): return len(items)",
+      "def count(items=[]): return len(items)"
+    ],
+    [
+      "unused binding",
+      "def f(): return 1",
+      "def f():\n    note = 1\n    return 1"
+    ],
+    [
+      "bare except",
+      "def number(): return 1",
+      "def number():\n    try: return 1\n    except: return 0"
+    ],
+    [
+      "diagnostic suppression",
+      "a = 1",
+      "a = 1  # noqa: F821"
+    ]
+  ],
+  "files and churn": [
+    [
+      "new module",
+      "",
+      "def review(text):\n    return text.strip()"
+    ],
+    [
+      "new data class",
+      "",
+      "from dataclasses import dataclass\n@dataclass\nclass Key:\n    label: str"
+    ],
+    [
+      "extra blank lines",
+      "def f(n): return n",
+      "\n\ndef f(n): return n\n"
+    ],
+    [
+      "no final newline",
+      "flag = True\n",
+      "flag = True"
+    ],
+    [
+      "rename function and caller",
+      "def inc(n): return n+1\nx = inc(3)",
+      "def add(n): return n+1\nx = add(3)"
+    ],
+    [
+      "helper parameter",
+      "def send(text): return text",
+      "def send(text, client): return client.chat(text)"
+    ]
+  ],
+  "introduced F821": [
+    [
+      "forgot cost",
+      "def net(price): return price",
+      "def net(price): return cost",
+      "cost",
+      1
+    ],
+    [
+      "renamed use",
+      "def trim(s): return s.strip()",
+      "def trim(s): return payload.strip()",
+      "payload",
+      1
+    ],
+    [
+      "missing import",
+      "import math\nx = math.pi",
+      "x = math.pi",
+      "math",
+      1
+    ],
+    [
+      "deleted constant",
+      "RATE=1\ndef cost(): return RATE",
+      "def cost(): return RATE",
+      "RATE",
+      1
+    ],
+    [
+      "typo in call",
+      "def sign(): return 1\nx = sign()",
+      "def sign(): return 1\nx = sing()",
+      "sing",
+      2
+    ],
+    [
+      "stale loop name",
+      "a = [i for i in range(3)]",
+      "a = [i for n in range(3)]",
+      "i",
+      1
+    ],
+    [
+      "missing default",
+      "def f(n=1): return n",
+      "def f(n=default): return n",
+      "default",
+      1
+    ],
+    [
+      "missing decorator",
+      "def f(): pass",
+      "@cache\ndef f(): pass",
+      "cache",
+      1
+    ],
+    [
+      "new unknown",
+      "",
+      "def fetch(): return client.get()",
+      "client",
+      1
+    ],
+    [
+      "wrong receiver",
+      "class A:\n    def get(self): return self",
+      "class A:\n    def get(self): return this",
+      "this",
+      2
+    ],
+    [
+      "new amid old",
+      "v = known_issue",
+      "v = known_issue\nprint(second_issue)",
+      "second_issue",
+      2
+    ],
+    [
+      "hidden inline",
+      "x = 1",
+      "x = loner  # noqa: F821",
+      "loner",
+      1
+    ]
+  ]
+}

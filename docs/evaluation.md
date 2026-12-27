@@ -459,3 +459,18 @@ The structured comparison pins a particular rule. Record the commit, model
 ID from `ollama list`, seed, settings, hardware and load state when comparing
 new runs. Avoid publishing raw logs that contain source. Further experiments
 and earlier counts are preserved in the [engineering log](engineering-log.md).
+
+## Staged warnings
+
+Run `.venv/bin/python -B -m evaluations.evaluate_staged` with Ruff 0.17.8.
+Before screening, the advisory policy required zero alarms across 16 reused
+safe edits and 60 fresh controls, exactly the labeled name and staged line on
+each of 12 F821 edits, and zero failed comparisons. Real Ruff met these
+conditions (0/76, 12/12, zero failures). Median comparison time was 25.5 ms
+per pair excluding Git discovery. The fixtures stayed text throughout.
+
+These hand-written development cases measure one specific undefined-name
+warning. They cannot estimate production false alarms, general bug coverage
+or model accuracy. A new use of an already undefined symbol can be missed.
+The earlier combined review raised three false alarms on 16 controls with
+13 unusable control responses. It remains outside the hook.

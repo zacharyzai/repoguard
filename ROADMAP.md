@@ -182,10 +182,22 @@ An approved file may contain secrets or change between reads. The developer
 controls that scope. Would the model request a guard on its own and withdraw
 a false alarm when the helper already handles zero?
 
-**Next decision.** Stop at proposal 4. The paired run had three false alarms on
-16 safe edits in the combined view and 13 unusable replies on controls. Define
-an acceptable error rate and check fresh examples before considering proposal 5.
-No commit hook or hosted automation has been enabled.
+## Phase 4 · proposal 5 · opt-in staged warnings
+
+The combined review raised three false alarms on 16 safe edits with 13
+unusable control replies. Keep AI out of the hook. The optional README hook
+always permits commits and leaves installation to the developer.
+
+**Live screening.** Isolated Ruff 0.17.8 passed the preselected F821 threshold
+with 0/76 false alarms (16 reused and 60 fresh controls), 12/12 exact target
+names and lines, zero failures and 25.5 ms median per comparison excluding Git.
+[Screening details](docs/evaluation.md#staged-warnings). Real temporary Git
+tests distinguished staged bytes from working edits. Simulated Ruff failure
+produced incomplete status and failed eligibility.
+
+**Open question.** How often will developers dismiss warnings on real edits?
+The synthetic sample and file-wide name suppression limit generalization.
+Next, collect voluntary observations before considering a blocking policy.
 
 ## Remaining questions within Phase 4
 
@@ -231,3 +243,6 @@ project's README or architecture guide.
   A saved model report can go stale when the reviewed bytes change.
 - Keep generated repairs and tests outside the execution path. Any expansion
   needs a new safety review and approval before changing the execution boundary.
+
+Project checks for proposal 5 passed with 192 pytest tests and one optional
+MCP Inspector skip. Ruff and Git whitespace checks passed.

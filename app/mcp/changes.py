@@ -5,8 +5,8 @@ import subprocess
 from pathlib import Path
 
 
-def git_records(root: Path, *args: str) -> list[bytes]:
-    """Read NUL-delimited names, including spaces, without shell interpretation."""
+def git_output(root: Path, *args: str, index: Path | None = None) -> bytes:
+    """Read raw Git data with the same restrictions for paths and blobs."""
     command = [
         "git",
         "--no-replace-objects",
@@ -24,6 +24,7 @@ def git_records(root: Path, *args: str) -> list[bytes]:
             timeout=10,
             stderr=subprocess.DEVNULL,
             env={
+                **({"GIT_INDEX_FILE": str(index)} if index else {}),
                 "PATH": os.defpath,
                 "GIT_CONFIG_NOSYSTEM": "1",
                 "GIT_CONFIG_GLOBAL": os.devnull,
@@ -34,6 +35,11 @@ def git_records(root: Path, *args: str) -> list[bytes]:
         raise ValueError(
             "Cannot inspect Git changes. Check the repository and HEAD commit."
         ) from error
+    return data
+
+
+def git_records(root: Path, *args: str, index: Path | None = None) -> list[bytes]:
+    data = git_output(root, *args, index=index)
     return data.split(b"\0")[:-1]
 
 

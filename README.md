@@ -300,3 +300,41 @@ for the predictions and elapsed times used in the table.
   reports can contain private source. An untrusted prompt can still mislead Qwen.
 - [Next in validation](ROADMAP.md): assess how to retain independent isolation
   and cleanup evidence. Generated patches and tests stay outside the execution path.
+
+## Optional pre-commit warning
+
+From the root of a Git project, run the following with the absolute path to a
+trusted, separately installed RepoGuard environment (installed with pip install
+-e . in that trusted checkout).
+
+```sh
+/absolute/path/to/repoguard/.venv/bin/python -I -B -m app.staged
+```
+
+If you stage `return soruce.strip()` and fix it only in your editor, the
+command still reports the staged typo as `tool-detected F821` with its path
+and line. Stage the correction and run again. Exit 0 means quiet, 1 means
+warnings and 2 means the scan was incomplete. Run from the repository root.
+The ordinary `--changed` review reads the working copy.
+
+To opt in, put this in an unused local Git pre-commit hook (normally
+`.git/hooks/pre-commit`), replace the absolute path and make it executable
+with `chmod +x .git/hooks/pre-commit`. Preserve any existing hook.
+
+```sh
+#!/bin/sh
+"/absolute/path/to/repoguard/.venv/bin/python" -I -B -m app.staged
+case $? in
+  0|1) ;;
+  *) echo "RepoGuard scan incomplete" >&2 ;;
+esac
+exit 0
+```
+
+This always permits the commit. Git supplies staged Python blobs to local
+Ruff through RepoGuard. No model or project tests run. New files and renames
+receive a full scan. Deleted files are omitted. Hidden paths, venv folders,
+__pycache__ folders, nonregular files, invalid syntax, binary or non-UTF-8
+input and oversized files (default 20,000 bytes per version) can leave the
+scan incomplete. A name already flagged anywhere in the old file is suppressed
+even if another use is new. See [screening results](docs/evaluation.md#staged-warnings).
