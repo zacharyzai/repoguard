@@ -13,6 +13,7 @@ from app.mcp.client import inspect_repository, repository_session, tool_text
 from app.rag.context_builder import build_context, fit_context
 from app.rag.document_loader import load_documents
 from app.rag.retriever import retrieve, review_query
+from app.review_loop import review_with_tools
 from app.validation import format_static, lint, static_review, validate
 
 
@@ -148,6 +149,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=main.__doc__)
     parser.add_argument("--diff", action="store_true", help="Review changes since HEAD")
     parser.add_argument(
+        "--agent",
+        action="store_true",
+        help="Allow up to two scoped MCP helper reads in three local model turns",
+    )
+    parser.add_argument(
+        "--allow-read",
+        action="append",
+        default=[],
+        metavar="HELPER.py",
+        help="Approve a Git-root-relative Python helper for --agent (max two)",
+    )
+    parser.add_argument(
         "--validate", action="store_true", help="Check structured findings"
     )
     parser.add_argument(
@@ -169,6 +182,19 @@ def main() -> None:
     parser.add_argument("file_path", type=Path, nargs="?")
     args = parser.parse_args()
     file_path = args.file_path
+    if args.allow_read and not args.agent:
+        parser.error("--allow-read requires --agent")
+    if args.agent and (
+        args.changed
+        or args.validate
+        or args.retrieve
+        or args.approve_division
+        or args.pytest_image
+        or not 1 <= len(args.allow_read) <= 2
+    ):
+        parser.error(
+            "--agent needs one or two --allow-read paths and a single review target"
+        )
     if args.changed:
         if (
             file_path
@@ -205,6 +231,10 @@ def main() -> None:
         if not file_path.exists():
             raise ValueError(f"File not found: {file_path}")
         checking_diff = args.diff and not args.retrieve
+        if args.agent:
+            root = repository_root(file_path)
+            if root is None:
+                raise ValueError("--agent requires a Git working tree")
         code = review_source(file_path, diff=args.diff, checks=checking_diff)
         if args.diff and not code.strip():
             print("No changes since HEAD. Skipping AI review.")
@@ -249,6 +279,13 @@ def main() -> None:
             evidence = static_review(code)
         print(format_static(evidence), flush=True)
         client = OllamaClient()
+        if args.agent:
+            name = file_path.absolute().relative_to(root).as_posix()
+            findings = review_with_tools(
+                client, root, name, code, args.allow_read, diff=args.diff, **options
+            )
+            print_review(findings, options)
+            return
         if args.diff:
             findings = client.analyze_diff(code, source_name=str(file_path), **options)
             print("AI Change Review Findings:")

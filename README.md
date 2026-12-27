@@ -147,6 +147,62 @@ baseline leaves current findings unclassified. A tool failure appears in the
 report. Even a clean scan can miss a runtime failure such as division by zero.
 Use `--retrieve` to preview references without linting or calling Ollama.
 
+### Follow a call into an approved helper
+
+A developer changes `billing.py` to delegate a calculation to
+`pricing.unit_price(total, quantity)`. The caller promises zero for an empty
+order. The missing detail is whether the helper handles zero. From the Git
+root, allow RepoGuard to consult that one file if the local model requests it.
+
+```sh
+ollama show qwen2.5-coder:7b
+repoguard --agent --allow-read pricing.py billing.py
+```
+
+The filenames above belong to a synthetic example. To reproduce it, activate
+the installed environment and create the two text files in a temporary folder.
+The only Git operation is initialization. The Python snippets are never run.
+
+```sh
+demo=$(mktemp -d)
+git init -q "$demo"
+(
+  cd "$demo" || exit 1
+  cat > billing.py <<'PY'
+from pricing import unit_price
+
+
+def invoice(total, quantity):
+    """Zero quantity must return 0. Review the helper before judging this case."""
+    return unit_price(total, quantity)
+PY
+  cat > pricing.py <<'PY'
+def unit_price(total, quantity):
+    return total / quantity
+PY
+  repoguard --agent --allow-read pricing.py billing.py
+)
+```
+
+1. Python checks the target with Ruff, checks local Ollama for tool support
+   and tells the model which helper names you approved. It sends helper
+   contents only after a permitted request.
+2. Qwen can finish immediately or request one approved Python file at a time.
+   Python checks the exact name, asks the existing MCP server to read the
+   saved text and includes it as untrusted data on the next turn.
+3. The CLI prints successful reads and turn numbers. If the helper divides by
+   quantity without a guard, inspect the model's zero-quantity warning against
+   the cited expression. The trace establishes which file RepoGuard read.
+   The explanation is still **UNVERIFIED**.
+
+Use one or two `--allow-read` flags with Git-root-relative paths. Only approve
+working files you intend to share, including any ignored files. The three-turn
+limit includes the final response. A repeated, unauthorized or failed request
+stops the review. The tool cannot list the repository, run a command, apply a
+repair or execute a test. The mode requires a local, tool-capable Ollama model.
+It accepts `--diff` and `--context` for one target. Batch, retrieval preview and
+validation stay separate. See the [read policy](docs/architecture.md#bounded-helper-reads).
+
 ### Dashboard
 
 Install Node.js 22.12+ for the first build. From the project root run

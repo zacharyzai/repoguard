@@ -142,8 +142,50 @@ never ran. Ruff and Git whitespace checks passed.
 
 **Open question.** How often would an independent reviewer accept the defect
 labels and target lines? Review the unusable outputs on fresh controls before
-adopting any quality gate. Proposal 4, a bounded read-only context loop,
-requires separate approval. No model-directed tools were added.
+adopting any quality gate. The paired benchmark used no model-directed reads.
+
+## Phase 4 · bounded read-only context loop (proposal 4)
+
+**Decision.** An operator who changes an invoice calculation can opt into
+`--agent --allow-read pricing.py billing.py`. Only the CLI offers this mode.
+Ruff still checks the selected target first. Python checks local Ollama's
+advertised capabilities and offers a single read schema with the developer's
+one or two approved paths. The model can answer immediately. If it asks for
+the helper, Python validates the exact request and gives the fixed MCP reader
+the path. The next model turn gets untrusted helper text. At most two distinct
+reads and three chat calls are possible. See the [example](README.md#follow-a-call-into-an-approved-helper)
+and [trust boundary](docs/architecture.md#bounded-helper-reads).
+
+**Live evidence.** Local Qwen2.5-Coder 7B advertised tools. On a synthetic
+invoice example, the initial prompt elicited a one-turn answer with no read.
+After clarifying when to inspect a dependency, the service returned a bare
+JSON request as prose. The first adapter displayed that request as the review.
+We accepted a single complete JSON envelope through the same permission gate
+as native calls. On the subsequent CLI run, Ruff showed zero diagnostics
+on the target, the first turn requested the permitted pricing helper, real
+MCP returned its text, and turn two flagged a possible zero-quantity division.
+The report stayed UNVERIFIED. Neither fixture nor any suggested test ran.
+
+**Mocked decisions and real access checks.** Simulated transport covered
+immediate answers, native and JSON calls, unsupported models, repeated names,
+multiple calls, extra arguments, unauthorized paths and the context ceiling.
+Real MCP subprocesses read two inert helpers in response to mocked requests
+and denied a symlink. The three-turn path was exercised with simulated decisions.
+The trusted Python suite passed 186 checks with the optional Inspector skipped
+and all 187 with Inspector enabled. Ruff and Git whitespace checks passed.
+
+**Limits and open question.** The trace proves which reads succeeded. It cannot
+prove Qwen used them correctly. The example explicitly encouraged inspection.
+The live result does not establish native call reliability, spontaneous discovery
+or an accuracy gain. Large inputs can exceed the 6,144-byte request budget.
+An approved file may contain secrets or change between reads. The developer
+controls that scope. Would the model request a guard on its own and withdraw
+a false alarm when the helper already handles zero?
+
+**Next decision.** Stop at proposal 4. The paired run had three false alarms on
+16 safe edits in the combined view and 13 unusable replies on controls. Define
+an acceptable error rate and check fresh examples before considering proposal 5.
+No commit hook or hosted automation has been enabled.
 
 ## Remaining questions within Phase 4
 

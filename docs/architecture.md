@@ -78,6 +78,71 @@ that client can request eligible source under the selected root, including
 visible ignored or untracked Python files. Inspect the root before sharing it.
 Ollama receives selected text and has no MCP client or command interface.
 
+## Bounded helper reads
+
+The normal reviewer uses one request. In the opt-in CLI mode, the developer
+grants access by name, Python controls the conversation and the local model
+chooses whether to ask for a read. MCP is the Model Context Protocol, the
+local channel between Python and the repository reader. A model request is
+data for Python to check. No repository tool is installed inside the model.
+
+```mermaid
+sequenceDiagram
+    actor U as Developer
+    participant P as Python controller
+    participant O as Local Ollama
+    participant M as Local MCP
+    U->>P: Select billing.py and approve pricing.py
+    P->>M: Read target or request checked diff
+    M-->>P: Bounded text and diff evidence when selected
+    P->>P: Complete Ruff preflight
+    P->>O: Check advertised capabilities
+    O-->>P: tools supported
+    P->>O: Target, optional rules, approved names and read schema
+    opt Missing evidence affects the verdict
+        O-->>P: Request read_file for pricing.py
+        P->>P: Check exact path, arguments and limits
+        P->>M: read_file with the approved path
+        M-->>P: Current helper text or denial
+        P->>O: Append untrusted tool result on the next turn
+    end
+    O-->>P: Final review prose
+    P-->>U: Read trace and unverified suspicions
+```
+
+The [controller](../app/review_loop.py) offers only `read_file`. It fixes
+the root and dispatches through the existing isolated MCP client. Each read
+uses the working tree at request time. Hidden components, traversal, nested
+repositories, symlinks, unsupported files and oversized reads remain subject
+to the normal server restrictions. Operator-approved names can include
+visible untracked or ignored files. Only the permitted names are announced.
+An optional reference search still has its own independent Markdown policy.
+
+The [Ollama adapter](../app/llm/ollama_client.py) checks loopback and advertised
+tools before sending source. The client disables environment proxies and HTTP
+redirects. Use a trusted local daemon and local model. The adapter accepts a
+single native call or an entire JSON message of the form
+`{"name":"read_file","arguments":{"path":"pricing.py"}}`. It rejects extra
+arguments and multiple calls. Plain text or Markdown mentioning a tool cannot
+trigger a read. Python rebuilds accepted calls from known fields, discards
+intermediate prose and sends JSON tool data with angle brackets escaped.
+The policy still applies if a comment attempts to override it.
+
+**Budget.** The three chat calls include the final answer. A capability query
+does not run inference. The third turn and any turn after the approved list
+is exhausted offer no tools. Each path can be read once. The adapter checks
+the serialized messages and tool schema against 6,144 UTF-8 bytes per request
+with an 8,192-token model window and 1,024-token output cap. This conservative
+proxy can reject otherwise eligible files. Oversize data stops the next call
+without silently trimming source. Network and tool failures stop the loop.
+
+The trace records the turn, requested relative path and byte count after a
+successful read. It omits contents and private reasoning. The helper may change
+between reads. Prompt injection can still influence which approved paths are
+selected or what the model says. The result establishes access, not correctness.
+There is no agent access to Ruff configuration, the validation probe or Git
+commands. Dashboard and ordinary review requests offer no model-directed tools.
+
 ## Retrieval and inference
 
 1. [The loader](../app/rag/document_loader.py) reads up to seven explicit

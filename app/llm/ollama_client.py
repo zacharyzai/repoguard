@@ -1,9 +1,13 @@
 """Small adapter around Ollama's local chat API."""
 
+import json
+from urllib.parse import urlsplit
+
 from ollama import Client, ResponseError
 
 from app.config import MODEL_NAME, OLLAMA_HOST, OLLAMA_TIMEOUT_SECONDS
 from app.rag.context_builder import review_messages
+from app.validation import unique_fields
 
 SYSTEM_PROMPT = """You are RepoGuard, an AI code review assistant.
 
@@ -32,8 +36,111 @@ class OllamaClient:
         model: str = MODEL_NAME,
         timeout: float = OLLAMA_TIMEOUT_SECONDS,
     ) -> None:
+        self.host = host
         self.model = model
-        self.client = Client(host=host, timeout=timeout)
+        # Local requests, including helper data, stay off environment proxies
+        # and cannot follow a redirect away from the configured service.
+        self.client = Client(
+            host=host, timeout=timeout, follow_redirects=False, trust_env=False
+        )
+
+    def require_tools(self) -> None:
+        """Check local capabilities before sending any source in agent mode."""
+        address = urlsplit(self.host if "://" in self.host else "//" + self.host)
+        if (
+            address.hostname not in {"127.0.0.1", "localhost", "::1"}
+            or address.username is not None
+            or address.password is not None
+            or address.path not in ("", "/")
+            or address.query
+            or address.fragment
+        ):
+            raise ValueError("Agent review requires a loopback Ollama host")
+        try:
+            info = self.client.show(self.model)
+        except (ResponseError, OSError, ConnectionError, ValueError) as exc:
+            raise RuntimeError("Could not check local Ollama tool support") from exc
+        if (
+            getattr(info, "remote_model", None)
+            or getattr(info, "remote_host", None)
+            or self.model.lower().endswith(":cloud")
+        ):
+            raise ValueError("Agent review requires a local model")
+        capabilities = getattr(info, "capabilities", None)
+        if not isinstance(capabilities, list) or "tools" not in capabilities:
+            raise ValueError("No tool support advertised. Retry without agent mode.")
+
+    def context_turn(self, messages: list[dict], paths: list[str]) -> tuple[str, str]:
+        """Decode one native or JSON request, or return prose. Never dispatch."""
+        tools = []
+        if paths:
+            tools.append(
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "read_file",
+                        "description": "Read an approved Python helper for review.",
+                        "parameters": {
+                            "type": "object",
+                            "required": ["path"],
+                            "additionalProperties": False,
+                            "properties": {"path": {"type": "string", "enum": paths}},
+                        },
+                    },
+                }
+            )
+        # Bound the complete serialized input, including previous tool exchanges.
+        if (
+            len(json.dumps([messages, tools], ensure_ascii=False).encode())
+            > 8192 - 2048
+        ):
+            raise ValueError(
+                "Agent context budget exceeded. Use a smaller file or diff."
+            )
+        try:
+            response = self.client.chat(
+                model=self.model,
+                messages=messages,
+                tools=tools or None,
+                options={"temperature": 0.1, "num_ctx": 8192, "num_predict": 1024},
+            )
+        except (ResponseError, OSError, ConnectionError, ValueError) as exc:
+            raise RuntimeError("Local Ollama agent request failed") from exc
+        if getattr(response, "done_reason", None) == "length":
+            raise RuntimeError("Truncated agent response")
+        calls = response.message.tool_calls or []
+        answer = (response.message.content or "").strip()
+        if calls:
+            if len(calls) != 1 or not paths:
+                raise ValueError("Expected one read request or a final review")
+            function = calls[0].function
+            name, args = function.name, function.arguments
+        elif answer.startswith(("{", "[")):
+            # Some Ollama templates emit the call as a single JSON message.
+            # Never extract executable requests from Markdown or surrounding prose.
+            try:
+                request = json.loads(answer, object_pairs_hook=unique_fields)
+                if not isinstance(request, dict) or set(request) != {
+                    "name",
+                    "arguments",
+                }:
+                    raise ValueError
+                name, args = request["name"], request["arguments"]
+            except (ValueError, RecursionError) as exc:
+                raise ValueError("Invalid agent request. Review stopped.") from exc
+        elif answer:
+            return answer, ""
+        else:
+            raise RuntimeError("Empty agent response")
+        if (
+            name != "read_file"
+            or not isinstance(args, dict)
+            or set(args) != {"path"}
+            or not isinstance(args["path"], str)
+            or not paths
+        ):
+            raise ValueError("Unexpected tool or arguments. Review stopped.")
+        return "", args["path"]
 
     def analyze_code(
         self, code: str, source_name: str = "source.py", *, context: str = ""
