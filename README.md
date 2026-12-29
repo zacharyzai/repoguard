@@ -338,3 +338,56 @@ __pycache__ folders, nonregular files, invalid syntax, binary or non-UTF-8
 input and oversized files (default 20,000 bytes per version) can leave the
 scan incomplete. A name already flagged anywhere in the old file is suppressed
 even if another use is new. See [screening results](docs/evaluation.md#staged-warnings).
+
+## Continuous integration
+
+[GitHub Actions](.github/workflows/ci.yml) runs on pushes, pull requests and
+manual dispatch with read-only repository access. Ubuntu runs the full pytest
+suite and Ruff on Python 3.11 through 3.14. Tests include temporary Git
+repositories, local MCP subprocesses, simulated model replies and simulated
+Docker failures. The optional Inspector test skips unless explicitly enabled.
+
+A separate job uses Node 24 and the committed npm lockfile. It tests the
+dashboard and builds production assets before Python 3.11 builds a source
+archive and a wheel from that archive. For example, if a dashboard change
+drops dashboard.js from the package, reading the installed asset outside the
+checkout fails CI. Both installed commands must also display help.
+
+From a trusted clean checkout with Git and Node 24, repeat for each Python
+version by selecting its interpreter when creating a fresh virtual environment.
+
+```sh
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dev]'
+python -m pip check
+python -B -m pytest -q
+ruff check .
+npm --prefix frontend ci
+npm --prefix frontend test
+npm --prefix frontend run build
+python -m pip install build
+python -m build
+python -m venv .venv/smoke
+.venv/smoke/bin/python -m pip install dist/*.whl
+.venv/smoke/bin/python -m pip check
+(
+  source .venv/smoke/bin/activate
+  cd /tmp
+  repoguard --help
+  repoguard-dashboard --help
+  python -I - <<'PY'
+from importlib.resources import files
+
+assets = files("app").joinpath("web", "dist")
+for name in ("index.html", "dashboard.js", "style.css"):
+    if not assets.joinpath(name).read_bytes():
+        raise SystemExit(f"Empty dashboard asset: {name}")
+PY
+)
+```
+
+Live Ollama reviews, explicitly approved isolated Docker validation and the
+external MCP Inspector require separate local runs. CI establishes packaging
+and tested software behavior. Model quality, runtime isolation and browser
+interaction need their own evidence.

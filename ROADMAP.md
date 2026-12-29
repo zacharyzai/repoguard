@@ -286,3 +286,14 @@ reads. Guided made two unnecessary reads. Keep the current opt-in prompt and
 three-turn limit. Scope each helper server to the selected path. Six scripted
 denials passed across both response formats. One small pass leaves reliability
 open. Next repeat on independent fixtures and measure grounded citations.
+
+### Phase 4 CI and distribution checks
+
+When a developer changes the Vue dashboard, Vite writes dashboard.js and
+the other assets. The source archive previously omitted this build output.
+Include it explicitly and check the installed wheel outside the checkout.
+Local Python 3.14 passed 223 tests with one optional Inspector skip. Node 24
+passed three tests and built the UI. The installed commands and assets passed
+locally. Hosted Linux evidence for Python 3.11 through 3.14 is pending.
+Next inspect the first authorized Actions run. Review the lockfile audit
+findings separately. Live model quality and runtime isolation remain local.
