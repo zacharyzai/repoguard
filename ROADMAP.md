@@ -253,3 +253,14 @@ project's README or architecture guide.
 
 Project checks for proposal 5 passed with 192 pytest tests and one optional
 MCP Inspector skip. Ruff and Git whitespace checks passed.
+
+### Phase 4 follow-up to proposal 3
+
+Keep the two-stage reviewer experimental. When a developer triples crate
+charges, local Qwen traced two crates from four to six and identified the
+changed helper line. The [live pilot](docs/evaluation.md#phase-4-paired-review-pilot)
+measured 3/5 to 4/5 exact hits and 5/5 to 1/5 false alarms, with median
+latency rising from 3.27 to 32.46 seconds. Both arms guessed on both missing
+helpers. Offline tests check response parsing and paired inputs. The small
+sample leaves the effect of extra output fields open. Next compare matched
+judgment schemas on fresh examples with independent adjudication.

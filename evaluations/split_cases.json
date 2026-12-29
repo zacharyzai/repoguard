@@ -1,0 +1,14 @@
+[
+["Parcel weight accepts exactly 20 kilos and smaller weights.","def parcel(weight):\n    return weight <= 20","def parcel(weight):\n    return weight < 20","boundary",2],
+["Parcel weight accepts exactly 20 kilos and smaller weights.","def parcel(weight):\n    return weight <= 20","def parcel(weight):\n    return not weight > 20","safe",0],
+["Mileage refund pays 4 cents per mile.","def mileage_refund(miles):\n    return miles * 4","def mileage_refund(miles):\n    return miles + 4","wrong-result",2],
+["Mileage refund pays 4 cents per mile.","def mileage_refund(miles):\n    return miles * 4","def mileage_refund(miles):\n    cents = miles * 4\n    return cents","safe",0],
+["Badge access requires both membership and clearance.","def badge_access(member, cleared):\n    return member and cleared","def badge_access(member, cleared):\n    return member or cleared","guard",2],
+["Badge access requires both membership and clearance.","def badge_access(member, cleared):\n    return member and cleared","def badge_access(member, cleared):\n    # member or cleared is forbidden\n    return member and cleared","safe",0],
+["Crate shipment charges twice the crate count.","def units(n):\n    return n * 2\ndef crate_shipment(n):\n    return units(n)","def units(n):\n    return n * 3\ndef crate_shipment(n):\n    return units(n)","wrong-result",2],
+["Crate shipment charges twice the crate count.","def units(n):\n    return n * 2\ndef crate_shipment(n):\n    return units(n)","def units(n):\n    return n + n\ndef crate_shipment(n):\n    return units(n)","safe",0],
+["Voucher redemption rejects expired vouchers.","def voucher_redemption(voucher):\n    return valid(voucher)","def voucher_redemption(voucher):\n    return eligible(voucher)","unknown",0],
+["Archive export omits confidential entries.","def archive_export(entries):\n    return sanitize(entries)","def archive_export(entries):\n    return select(entries)","unknown",0],
+["Meter readings must never be negative after clamping.","def meter_readings(n):\n    return max(n, 0)","def meter_readings(n):\n    return min(n, 0)","wrong-result",2],
+["Meter readings must never be negative after clamping.","def meter_readings(n):\n    return max(n, 0)","def meter_readings(n):\n    return 0 if n < 0 else n","safe",0]
+]

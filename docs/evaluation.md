@@ -482,3 +482,75 @@ mismatch, interrupted or timed-out attachment, startup and inspection failures,
 conflicting markers and removal or confirmation failures. A simulated exception
 marker survives in observation evidence when removal fails and the verdict
 becomes Validation failed. Earlier live measurements apply to the original pair.
+
+## Phase 4 paired review pilot
+
+A developer changes the parcel limit from `weight <= 20` to `weight < 20`.
+Python retrieves the parcel rule once and supplies the same reference to
+both reviewers. At 20 kilos the old check accepts the parcel and the new
+check rejects it. The prewritten target requires both boundary and line 2.
+Even an exact prediction remains a model suspicion.
+
+A uses the existing change benchmark prompt and schema with the retrieved
+reference appended by the adapter's message builder. B first describes the
+patch without the rule, then receives the original patch, the description as
+untrusted text and the same reference. Its judgment requests evidence and
+a citation. This comparison measures the whole workflow. Added instructions,
+response fields and generation budgets also affect the outcome.
+
+The 12 synthetic cases were labeled before inference by the experiment
+author independently of model predictions. They have no second human
+adjudication. Assume ordinary integer counts and weights, Boolean access
+flags and pure helpers. Five regression/control pairs share rules and two
+changes depend on unseen helpers. Cases sharing a rule use its first case
+number as the source line in a virtual requirements file. The retriever
+selects one passage by lexical overlap. Labels stay outside the messages.
+One seeded shuffle alternates AB and BA. Each case gets one trial per arm.
+
+Both use local qwen2.5-coder:7b, temperature 0.1, seed 42 and 8192 tokens
+of context per call. A allows 96 output tokens. B allows 160 then 192.
+The pilot uses the adapter's local client and message builder directly
+because its usual review method discards token counts. Wall time includes
+message building, inference and parsing across all calls, including initial
+load effects. Both arms reuse retrieval outside the timer. Counts sum Ollama
+prompt and generated tokens across calls.
+
+Score the [saved replies](../evaluations/split_run.jsonl) with
+`.venv/bin/python -B -m evaluations.score_split`. In a fresh checkout with
+the saved output moved aside, run `.venv/bin/python -B -m evaluations.review_split --live`.
+The runner opens the output exclusively. Keep these examples for analysis
+and use fresh labels for future prompt decisions.
+
+### Live results on the frozen pilot
+
+| Measure | A single | B two stages |
+|---|---:|---:|
+| Exact kind and new line on regressions | 3/5 | 4/5 |
+| Alerts on safe edits | 5/5 | 1/5 |
+| Explicit unknown across reviews | 0/12 | 1/12 |
+| Invalid across reviews | 0/12 | 1/12 |
+| Correct unknown on missing context | 0/2 | 0/2 |
+| Explicit safe on controls | 0/5 | 2/5 |
+| Exact relevant citation across reviews | unavailable | 10/12 |
+| Median seconds per review | 3.27 | 32.46 |
+| Total seconds | 49.61 | 385.46 |
+| Prompt / generated tokens | 4418 / 212 | 7716 / 2467 |
+
+All 12 pairs received their intended rule. A's schema has no citation field.
+B matched 10 of 11 parseable references. One reply repeated its analysis in
+the citation and the badge comment reply hit the generation cap. The scorer
+keeps malformed answers in the denominator. Two of B's four avoided alarms
+were an abstention and an invalid response. Both reviewers alerted on both
+unseen helpers. These four unsupported judgments are outside the safe controls.
+
+Manual evidence review found that B correctly traced shipment(2) from 4 to 6
+and mileage(10) from 40 to 14. For the equivalent parcel rewrite it cited the
+right rule but misread Python precedence. At 20, both expressions accept the
+parcel. For the actual endpoint regression both chose wrong-result, missing
+the boundary label. Valid structure and correct source attribution each
+leave reasoning errors possible.
+
+This small live pilot favors B on exact hits and false alarms at roughly
+ten times median latency. The historical 32 edits used different inputs
+and retrieval conditions. Keep B experimental. The small paired sample,
+single seed and changed schema limit attribution to the extra reasoning step.
