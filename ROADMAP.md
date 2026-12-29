@@ -264,3 +264,15 @@ latency rising from 3.27 to 32.46 seconds. Both arms guessed on both missing
 helpers. Offline tests check response parsing and paired inputs. The small
 sample leaves the effect of extra output fields open. Next compare matched
 judgment schemas on fresh examples with independent adjudication.
+
+### Phase 4 cross-repository transfer pilot
+
+A developer admits uppercase CSV names by lowercasing the suffix before
+comparison. Python retrieved the lowercase rule for the patch, but local
+Qwen returned an invalid reply. The [48 live reviews](docs/evaluation.md#live-transfer-results)
+yielded 23 invalid responses. All three exact hits involved the same API
+name error. Isolated Ruff identified all three unique undefined names.
+Keep model findings advisory. The temporary Git fixtures cover small Python
+edits and lack independent human adjudication or runtime evidence. Next obtain
+blind second labels and assess fresh externally authored changes. Whether
+requirement retrieval improves semantic judgment remains open.

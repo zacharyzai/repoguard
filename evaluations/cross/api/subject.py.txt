@@ -1,0 +1,2 @@
+def upload(payload):
+    return ({"accepted": True}, 201) if payload.get("token") else ({"accepted": False}, 401)

@@ -301,3 +301,30 @@ Confirm a successful empty listing filtered by that ID. A delayed create can
 appear later. Recheck after the daemon settles. Missing records, identity
 conflicts and lookup failures require manual investigation. Temporary files
 can expire and a hard kill can interrupt cleanup.
+
+## Phase 4 cross-repository evaluation
+
+A developer changes the CSV selector to lowercase each name before checking
+the suffix. A file named b.CSV now passes. The local benchmark supplies either
+the complete changed file or Git's patch against the baseline. With retrieval
+enabled, Python ranks passages from that fixture alone and packs up to two
+references. The lowercase-only rule lets the reviewer explain why admitting
+b.CSV matters. Without that rule a reviewer may reasonably lack the intent.
+
+The [runner](../evaluations/cross_review.py) creates three temporary Git
+working trees from fixed filenames. Each subject.py.txt becomes subject.py.
+Git compares inert snapshots using no-index, with external diff and text
+conversion disabled. Each change starts from the same project baseline.
+Ruff parses the snapshot through isolated stdin and compares baseline
+diagnostics for diffs. The local adapter receives one source representation,
+an optional reference block and the fixed evaluation instructions. It returns
+a proposed category, location and citation. Python checks structure, then an
+offline scorer compares with preassigned labels. Only deterministic diagnostics
+support static claims. Model output stays data throughout.
+
+The evaluation covers single-file Python edits in tiny repositories with
+approved Markdown paths. JavaScript, TypeScript, Java, Rust and other languages,
+mixed-language builds, monorepos, framework wiring, migrations, binary inputs
+and multi-file dependency resolution are outside this evidence. The API uses
+Flask-style response tuples. It has no HTTP server. File selection operates
+on names in memory. The financial utility uses integer cents.

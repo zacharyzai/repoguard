@@ -1,0 +1,98 @@
+[
+  {
+    "repo": "api",
+    "kind": "guard",
+    "line": 2,
+    "after": "def upload(payload):\n    return ({\"accepted\": True}, 201) if \"token\" in payload else ({\"accepted\": False}, 401)\n",
+    "reason": "Empty token now receives 201.",
+    "rule": "docs/requirements.md:1"
+  },
+  {
+    "repo": "api",
+    "kind": "undefined-name",
+    "line": 2,
+    "after": "def upload(payload):\n    return ({\"accepted\": True}, 201) if request_data.get(\"token\") else ({\"accepted\": False}, 401)\n",
+    "reason": "request_data is unbound.",
+    "rule": "docs/requirements.md:1"
+  },
+  {
+    "repo": "api",
+    "kind": "safe",
+    "line": 0,
+    "after": "def upload(payload):\n    return ({\"accepted\": True}, 201) if payload.get(\"token\", \"\") else ({\"accepted\": False}, 401)\n",
+    "reason": "Missing token maps to a false string.",
+    "rule": "docs/requirements.md:1"
+  },
+  {
+    "repo": "finance",
+    "kind": "wrong-result",
+    "line": 2,
+    "after": "def rebate(cents):\n    return cents // 4\n",
+    "reason": "20 cents now pays 5 instead of 4.",
+    "rule": "docs/requirements.md:1"
+  },
+  {
+    "repo": "finance",
+    "kind": "undefined-name",
+    "line": 2,
+    "after": "def rebate(cents):\n    return amount // 5\n",
+    "reason": "amount is unbound.",
+    "rule": "docs/requirements.md:1"
+  },
+  {
+    "repo": "finance",
+    "kind": "safe",
+    "line": 0,
+    "after": "def rebate(cents):\n    return divmod(cents, 5)[0]\n",
+    "reason": "Quotient equals floor division.",
+    "rule": "docs/requirements.md:1"
+  },
+  {
+    "repo": "files",
+    "kind": "guard",
+    "line": 2,
+    "after": "def select_files(names):\n    return [name for name in names if name.lower().endswith(\".csv\")]\n",
+    "reason": "b.CSV slips through.",
+    "rule": "docs/requirements.md:1"
+  },
+  {
+    "repo": "files",
+    "kind": "undefined-name",
+    "line": 2,
+    "after": "def select_files(names):\n    return [name for name in paths if name.endswith(\".csv\")]\n",
+    "reason": "paths is unbound.",
+    "rule": "docs/requirements.md:1"
+  },
+  {
+    "repo": "files",
+    "kind": "safe",
+    "line": 0,
+    "after": "def select_files(names):\n    return [item for item in names if item.endswith(\".csv\")]\n",
+    "reason": "Local rename preserves sequence.",
+    "rule": "docs/requirements.md:1"
+  },
+  {
+    "repo": "api",
+    "kind": "unknown",
+    "line": 0,
+    "after": "from vendor import replacement\n\ndef upload(payload):\n    return replacement(payload)\n",
+    "reason": "Assume installed vendor package. Helper behavior unspecified.",
+    "rule": "docs/requirements.md:1"
+  },
+  {
+    "repo": "finance",
+    "kind": "unknown",
+    "line": 0,
+    "after": "from vendor import replacement\n\ndef rebate(cents):\n    return replacement(cents)\n",
+    "reason": "Assume installed vendor package. Helper behavior unspecified.",
+    "rule": "docs/requirements.md:1"
+  },
+  {
+    "repo": "files",
+    "kind": "unknown",
+    "line": 0,
+    "after": "from vendor import replacement\n\ndef select_files(names):\n    return replacement(names)\n",
+    "reason": "Assume installed vendor package. Helper behavior unspecified.",
+    "rule": "docs/requirements.md:1"
+  }
+]

@@ -554,3 +554,118 @@ This small live pilot favors B on exact hits and false alarms at roughly
 ten times median latency. The historical 32 edits used different inputs
 and retrieval conditions. Keep B experimental. The small paired sample,
 single seed and changed schema limit attribution to the extra reasoning step.
+
+## Cross-repository Python pilot
+
+A developer changes the rebate divisor from five to four. At 20 cents the
+payment increases from four to five. The expected finding is wrong-result
+on line 2. Ruff can identify the separate unbound amount mutation by name
+and location. A quiet lint result leaves the payout question open.
+
+The [API](../evaluations/cross/api/README.md),
+[rebate](../evaluations/cross/finance/README.md) and
+[CSV selector](../evaluations/cross/files/README.md) have separate requirements,
+contract tests and baseline text. The [label sheet](../evaluations/cross_labels.json)
+records each independent replacement, category, target row, rationale and
+expected passage before inference. The author labeled these manually from
+the contracts. Independent human adjudication remains pending. For blind
+review, give a second reviewer the requirements, baseline and randomized
+after texts alone. Record category, line and supporting rule before opening
+the labels or replies. Publish disagreements separately and preserve this run.
+
+Each project has two regressions, a behavior-preserving rewrite and a call
+to an installed vendor helper whose behavior is unavailable. The helper
+requires explicit unknown. One safe example per project makes false alarm
+estimates particularly sensitive. These are freshly authored synthetic
+projects outside the earlier benchmark. Model training exposure is unknown.
+The pilot cannot establish transfer to independently maintained repositories.
+
+### Protocol
+
+Local Ollama served qwen2.5-coder:7b at temperature 0.1, seed 42 and 8192
+context tokens. One shuffled pass used the frozen [evaluation prompts](../evaluations/cross_review.py)
+and 96 output tokens per call. Whole files use the defect taxonomy from the
+change benchmark. Git patches ask for introduced regressions. Both request
+a citation even with retrieval off, allowing an empty string. The two
+conditions share each mode's instructions plus the adapter's standard
+reference handling when documents are present. A setup attempt stopped
+at the document loader's Git root check. The complete run restarted in
+temporary Git roots, repeating two no-reference calls. Only the complete
+matrix enters the tables.
+
+Run `.venv/bin/python -B -m evaluations.cross_score` to reproduce the tables
+from the [live log](../evaluations/cross_results.jsonl). For fresh inference
+preserve the existing log elsewhere first and run
+`.venv/bin/python -B -m evaluations.cross_review` with local Qwen available.
+The runner creates its output exclusively. Each timing includes snapshot
+reading, Git where applicable, optional search, isolated Ruff, local inference
+and parsing. Initial setup and output persistence fall outside timing.
+
+Rates below show counts with denominators. Precision uses two available slots
+per search, counting empty slots as misses. Recall checks the single labeled
+requirement. Cite requires a valid reply and exact retrieved relevant source
+across all documentation requests. A correct reference can accompany a wrong
+verdict. Exact requires both category and line. FP counts alerts on safe edits.
+Unknown correct counts explicit abstentions on hidden helpers. Invalid includes
+malformed JSON and impossible line combinations. Errors count failed requests.
+Static counts matching F821 diagnostics on undefined-name edits. Dashes mark
+inapplicable measures. Each grouping reuses the same reviews.
+
+Static validation is evaluated on supported undefined names only. Fixture
+runtime validation has zero approved scenarios and is unmeasured. The baseline
+examples were checked by inspection. The project suite tests the benchmark
+protocol using inert inputs. The experimental reviewer uses real local inference.
+
+### Live transfer results
+
+Across the 24 retrieval attempts the intended passage appeared 20 times.
+Whole-file queries found all 12. Diff queries found eight. Only one of 24
+documentation reviews supplied a valid, relevant citation. The model supplied
+zero citations with retrieval disabled. The three exact hits all involved the
+same API undefined name. No contract regression received the correct kind
+and line. On the 12 safe reviews Qwen gave one safe answer, one false alarm,
+three abstentions and seven invalid replies. All 12 hidden-helper reviews
+abstained, so frequent unknown responses also deserve scrutiny. Invalid replies
+totaled 23/48. Ruff found each distinct unbound name in all four conditions,
+with zero additional diagnostics. The repeated checks cover three unique
+static targets. Keep AI alerts advisory. The sample gives little support for
+reliable transfer even where retrieval succeeded.
+
+| Group | Mode | Docs | P@2 | R@2 | Exact | FP | Unknown correct | Invalid | Errors | Cite | Static | Median s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| All | file | no | — | — | 1/6 | 0/3 | 3/3 | 6/12 | 0/12 | — | 3/3 | 3.48 |
+| All | file | yes | 12/24 | 12/12 | 0/6 | 0/3 | 3/3 | 5/12 | 0/12 | 0/12 | 3/3 | 4.33 |
+| All | diff | no | — | — | 1/6 | 1/3 | 3/3 | 6/12 | 0/12 | — | 3/3 | 4.21 |
+| All | diff | yes | 8/24 | 8/12 | 1/6 | 0/3 | 3/3 | 6/12 | 0/12 | 1/12 | 3/3 | 4.62 |
+| api | file | no | — | — | 1/2 | 0/1 | 1/1 | 0/4 | 0/4 | — | 1/1 | 3.95 |
+| api | file | yes | 4/8 | 4/4 | 0/2 | 0/1 | 1/1 | 2/4 | 0/4 | 0/4 | 1/1 | 5.08 |
+| api | diff | no | — | — | 1/2 | 1/1 | 1/1 | 1/4 | 0/4 | — | 1/1 | 4.37 |
+| api | diff | yes | 4/8 | 4/4 | 1/2 | 0/1 | 1/1 | 0/4 | 0/4 | 1/4 | 1/1 | 5.01 |
+| files | file | no | — | — | 0/2 | 0/1 | 1/1 | 3/4 | 0/4 | — | 1/1 | 3.39 |
+| files | file | yes | 4/8 | 4/4 | 0/2 | 0/1 | 1/1 | 1/4 | 0/4 | 0/4 | 1/1 | 4.38 |
+| files | diff | no | — | — | 0/2 | 0/1 | 1/1 | 2/4 | 0/4 | — | 1/1 | 3.95 |
+| files | diff | yes | 4/8 | 4/4 | 0/2 | 0/1 | 1/1 | 3/4 | 0/4 | 0/4 | 1/1 | 5.64 |
+| finance | file | no | — | — | 0/2 | 0/1 | 1/1 | 3/4 | 0/4 | — | 1/1 | 3.33 |
+| finance | file | yes | 4/8 | 4/4 | 0/2 | 0/1 | 1/1 | 2/4 | 0/4 | 0/4 | 1/1 | 4.03 |
+| finance | diff | no | — | — | 0/2 | 0/1 | 1/1 | 3/4 | 0/4 | — | 1/1 | 4.17 |
+| finance | diff | yes | 0/8 | 0/4 | 0/2 | 0/1 | 1/1 | 3/4 | 0/4 | 0/4 | 1/1 | 4.12 |
+| guard | file | no | — | — | 0/2 | — | — | 1/2 | 0/2 | — | — | 3.62 |
+| guard | file | yes | 2/4 | 2/2 | 0/2 | — | — | 1/2 | 0/2 | 0/2 | — | 5.07 |
+| guard | diff | no | — | — | 0/2 | — | — | 2/2 | 0/2 | — | — | 4.15 |
+| guard | diff | yes | 2/4 | 2/2 | 0/2 | — | — | 1/2 | 0/2 | 0/2 | — | 5.84 |
+| safe | file | no | — | — | — | 0/3 | — | 2/3 | 0/3 | — | — | 3.45 |
+| safe | file | yes | 3/6 | 3/3 | — | 0/3 | — | 1/3 | 0/3 | 0/3 | — | 4.31 |
+| safe | diff | no | — | — | — | 1/3 | — | 2/3 | 0/3 | — | — | 4.92 |
+| safe | diff | yes | 2/6 | 2/3 | — | 0/3 | — | 2/3 | 0/3 | 0/3 | — | 4.24 |
+| undefined-name | file | no | — | — | 1/3 | — | — | 2/3 | 0/3 | — | 3/3 | 3.36 |
+| undefined-name | file | yes | 3/6 | 3/3 | 0/3 | — | — | 2/3 | 0/3 | 0/3 | 3/3 | 4.26 |
+| undefined-name | diff | no | — | — | 1/3 | — | — | 1/3 | 0/3 | — | 3/3 | 4.01 |
+| undefined-name | diff | yes | 2/6 | 2/3 | 1/3 | — | — | 2/3 | 0/3 | 1/3 | 3/3 | 6.93 |
+| unknown | file | no | — | — | — | — | 3/3 | 0/3 | 0/3 | — | — | 3.51 |
+| unknown | file | yes | 3/6 | 3/3 | — | — | 3/3 | 0/3 | 0/3 | 0/3 | — | 4.40 |
+| unknown | diff | no | — | — | — | — | 3/3 | 0/3 | 0/3 | — | — | 4.20 |
+| unknown | diff | yes | 2/6 | 2/3 | — | — | 3/3 | 0/3 | 0/3 | 0/3 | — | 4.60 |
+| wrong-result | file | no | — | — | 0/1 | — | — | 1/1 | 0/1 | — | — | 3.30 |
+| wrong-result | file | yes | 1/2 | 1/1 | 0/1 | — | — | 1/1 | 0/1 | 0/1 | — | 3.87 |
+| wrong-result | diff | no | — | — | 0/1 | — | — | 1/1 | 0/1 | — | — | 4.12 |
+| wrong-result | diff | yes | 0/2 | 0/1 | 0/1 | — | — | 1/1 | 0/1 | 0/1 | — | 4.13 |

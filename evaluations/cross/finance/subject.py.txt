@@ -1,0 +1,2 @@
+def rebate(cents):
+    return cents // 5
