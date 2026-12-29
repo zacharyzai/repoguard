@@ -276,3 +276,13 @@ Keep model findings advisory. The temporary Git fixtures cover small Python
 edits and lack independent human adjudication or runtime evidence. Next obtain
 blind second labels and assess fresh externally authored changes. Whether
 requirement retrieval improves semantic judgment remains open.
+
+### Phase 4 bounded helper evaluation
+
+When a developer approves scale.py, guided Qwen can discover that scale(0)
+divides by zero. The [live paired run](docs/evaluation.md#bounded-helper-selection)
+found 4/6 exact choices guided and 3/6 neutral. Neutral skipped all four needed
+reads. Guided made two unnecessary reads. Keep the current opt-in prompt and
+three-turn limit. Scope each helper server to the selected path. Six scripted
+denials passed across both response formats. One small pass leaves reliability
+open. Next repeat on independent fixtures and measure grounded citations.

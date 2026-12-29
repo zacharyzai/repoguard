@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from app.llm.ollama_client import OllamaClient
-from app.mcp.client import inspect_repository
+from app.mcp.client import read_helper
 from app.mcp.repository_tools import python_name, visible_folder
 from app.rag.context_builder import review_messages
 
@@ -80,7 +80,7 @@ def review_with_tools(
         remaining.remove(path)
         # The model cannot choose the server, repository, tool name or extra arguments.
         try:
-            text = asyncio.run(inspect_repository(root, path))
+            text = asyncio.run(read_helper(root, path))
         except (ValueError, OSError, ExceptionGroup) as error:
             raise RuntimeError("MCP denied or failed the helper read") from error
         result = json.dumps({"source": path, "text": text}, ensure_ascii=False)

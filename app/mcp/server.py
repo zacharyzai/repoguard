@@ -11,12 +11,24 @@ from app.mcp.repository_tools import Repository
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("root", type=Path)
-    repo = Repository(parser.parse_args().root)
+    parser.add_argument("--helper")
+    args = parser.parse_args()
+    repo = Repository(args.root)
     server = FastMCP("RepoGuard")
-    server.tool()(repo.list_files)
-    server.tool()(repo.get_repository_structure)
-    server.tool()(repo.read_file)
-    server.tool()(repo.get_git_diff)
+    if args.helper is None:
+        server.tool()(repo.list_files)
+        server.tool()(repo.get_repository_structure)
+        server.tool()(repo.read_file)
+        server.tool()(repo.get_git_diff)
+    else:
+
+        @server.tool()
+        def read_file(path: str) -> str:
+            """Read the single operator-approved helper."""
+            if path != args.helper:
+                raise ValueError("Outside helper approval")
+            return repo.read_file(path)
+
     server.run(transport="stdio")
 
 

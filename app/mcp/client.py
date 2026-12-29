@@ -12,10 +12,12 @@ from mcp.types import CallToolResult, TextContent
 
 
 @asynccontextmanager
-async def repository_session(root: Path):
+async def repository_session(root: Path, *, helper: str | None = None):
     """Share one local MCP subprocess across reads for the same workspace."""
+    scope = [] if helper is None else ["--helper=" + helper]
     server = StdioServerParameters(
-        command=sys.executable, args=["-I", "-B", "-m", "app.mcp.server", str(root)]
+        command=sys.executable,
+        args=["-I", "-B", "-m", "app.mcp.server", str(root), *scope],
     )
     async with stdio_client(server) as streams, ClientSession(*streams) as session:
         await session.initialize()
@@ -27,6 +29,12 @@ def tool_text(result: CallToolResult) -> str:
     if result.isError:
         raise ValueError(output)
     return output
+
+
+async def read_helper(root: Path, path: str) -> str:
+    """Give this subprocess authority over just the selected helper."""
+    async with repository_session(root, helper=path) as session:
+        return tool_text(await session.call_tool("read_file", {"path": path}))
 
 
 async def inspect_repository(

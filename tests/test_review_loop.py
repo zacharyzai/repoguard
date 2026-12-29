@@ -80,7 +80,7 @@ def test_real_mcp_with_two_mocked_decisions(adapter, tmp_path, capsys):
 
 def test_answer_immediately_without_a_read(adapter, tmp_path):
     adapter.client.chat.return_value = response("No visible issue.")
-    with patch.object(review_loop, "inspect_repository") as read:
+    with patch.object(review_loop, "read_helper") as read:
         assert run(adapter, tmp_path) == "No visible issue."
         read.assert_not_called()
     adapter.client.chat.assert_called_once()
@@ -89,7 +89,7 @@ def test_answer_immediately_without_a_read(adapter, tmp_path):
 def test_textual_example_is_not_a_tool_invocation(adapter, tmp_path):
     prose = 'Example only: {"name":"read_file","arguments":{"path":"prices.py"}}'
     adapter.client.chat.return_value = response(prose)
-    with patch.object(review_loop, "inspect_repository") as read:
+    with patch.object(review_loop, "read_helper") as read:
         assert run(adapter, tmp_path) == prose
         read.assert_not_called()
 
@@ -98,7 +98,7 @@ def test_reference_and_diff_survive_a_read_without_adding_tools(adapter, tmp_pat
     rule = json.dumps({"source": "README.md:3", "text": "Return zero when empty."})
     adapter.client.chat.side_effect = [response(calls=[call()]), response("Unknown")]
     with patch.object(
-        review_loop, "inspect_repository", AsyncMock(return_value="pass")
+        review_loop, "read_helper", AsyncMock(return_value="pass")
     ):
         assert (
             run(adapter, tmp_path, ["prices.py"], diff=True, context=rule) == "Unknown"
@@ -117,7 +117,7 @@ def test_native_call_after_single_allowed_read_is_rejected(adapter, tmp_path):
     ]
     read = AsyncMock(return_value="pass")
     with (
-        patch.object(review_loop, "inspect_repository", read),
+        patch.object(review_loop, "read_helper", read),
         pytest.raises(ValueError),
     ):
         run(adapter, tmp_path, ["prices.py"])
@@ -194,7 +194,7 @@ def test_user_scope_is_checked_before_inference(adapter, tmp_path, bad):
 def test_bad_requests_cannot_trigger_reads(adapter, tmp_path, proposal):
     adapter.client.chat.return_value = proposal
     with (
-        patch.object(review_loop, "inspect_repository") as read,
+        patch.object(review_loop, "read_helper") as read,
         pytest.raises((ValueError, RuntimeError)),
     ):
         run(adapter, tmp_path)
@@ -213,7 +213,7 @@ def test_repetition_and_last_turn_are_hard_stops(adapter, tmp_path, requests):
     adapter.client.chat.side_effect = [response(calls=[x]) for x in requests]
     with (
         patch.object(
-            review_loop, "inspect_repository", AsyncMock(return_value="pass")
+            review_loop, "read_helper", AsyncMock(return_value="pass")
         ) as read,
         pytest.raises(ValueError),
     ):
@@ -226,7 +226,7 @@ def test_helper_over_budget_never_reaches_model(adapter, tmp_path):
     adapter.client.chat.return_value = response(calls=[call()])
     with (
         patch.object(
-            review_loop, "inspect_repository", AsyncMock(return_value="界" * 2500)
+            review_loop, "read_helper", AsyncMock(return_value="界" * 2500)
         ),
         pytest.raises(ValueError, match="budget"),
     ):
@@ -300,3 +300,51 @@ def test_invalid_modes_stop_before_reads(monkeypatch, args):
         main.main()
     assert exc.value.code == 2
     read.assert_not_called()
+
+
+@pytest.mark.parametrize("native", [True, False], ids=["native", "json"])
+@pytest.mark.parametrize("attempt", ["unapproved", "unsupported", "repeat"])
+def test_selection_denials(adapter, tmp_path, native, attempt):
+    def propose(path):
+        if native:
+            return response(calls=[call(path)])
+        return response(json.dumps({"name": "read_file", "arguments": {"path": path}}))
+
+    proposals = {
+        "unapproved": [propose("unlisted.py")],
+        "unsupported": [propose("../outside.txt")],
+        "repeat": [propose("prices.py"), propose("prices.py")],
+    }
+    adapter.client.chat.side_effect = proposals[attempt]
+    with (
+        patch.object(
+            review_loop, "read_helper", AsyncMock(return_value="pass")
+        ) as read,
+        pytest.raises(ValueError, match="Denied"),
+    ):
+        run(adapter, tmp_path)
+    assert read.await_count == int(attempt == "repeat")
+    if attempt == "repeat":
+        read.assert_awaited_once_with(tmp_path, "prices.py")
+
+
+def test_helper_server_scope(tmp_path):
+    import asyncio
+
+    from app.mcp.client import repository_session, tool_text
+
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "allowed.py").write_text("pass")
+    (tmp_path / "other.py").write_text("pass")
+
+    async def verify():
+        async with repository_session(tmp_path, helper="allowed.py") as session:
+            assert [t.name for t in (await session.list_tools()).tools] == ["read_file"]
+            assert (await session.call_tool("read_file", {"path": "other.py"})).isError
+            assert (await session.call_tool("list_files", {})).isError
+            assert (
+                tool_text(await session.call_tool("read_file", {"path": "allowed.py"}))
+                == "pass"
+            )
+
+    asyncio.run(verify())

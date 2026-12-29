@@ -328,3 +328,23 @@ mixed-language builds, monorepos, framework wiring, migrations, binary inputs
 and multi-file dependency resolution are outside this evidence. The API uses
 Flask-style response tuples. It has no HTTP server. File selection operates
 on names in memory. The financial utility uses integer cents.
+
+### Helper session permissions and measurement
+
+A developer approves fees.py and scale.py for a review of scale(fee(1)).
+Python checks exact membership and consumes each accepted name once. For
+fees.py the client starts a fresh isolated interpreter with a fixed server
+module, repository root and a single helper argument. That process exposes
+only read_file. It rejects even scale.py in this session. The ordinary
+repository reader still checks file type, components, size and symlinks.
+The next approved request gets its own scoped process. Qwen receives JSON
+source data and can infer that subtracting one leaves a zero divisor.
+A developer can verify that explanation at both return statements.
+
+General operator inspection uses the separate default server mode. Python
+chooses which mode starts. The agent has no parameter for changing modes.
+The opt-in experiment observes the original Ollama reply before Python
+normalizes a tool exchange. This preserves the distinction between a native
+function call and a JSON request even though both produce identical messages
+after a successful read. The experiment changes prompt text only in its own
+standalone process. See the [scoring protocol](../evaluations/helper_rubric.md).

@@ -669,3 +669,52 @@ reliable transfer even where retrieval succeeded.
 | wrong-result | file | yes | 1/2 | 1/1 | 0/1 | — | — | 1/1 | 0/1 | 0/1 | — | 3.87 |
 | wrong-result | diff | no | — | — | 0/1 | — | — | 1/1 | 0/1 | — | — | 4.12 |
 | wrong-result | diff | yes | 0/2 | 0/1 | 0/1 | — | — | 1/1 | 0/1 | 0/1 | — | 4.13 |
+
+## Bounded helper selection
+
+A developer approves scale.py and fees.py. For scale(fee(1)), guided local
+Qwen requested both files in JSON. Python retrieved them through two actual
+MCP sessions. The final reply traced 1 to 0 to division by zero. It cited
+scale.py:2 and omitted the line in fees.py. The neutral reply stopped with
+missing information even though the developer had approved both paths.
+
+The [cases](../evaluations/helper_selection.py) fix the required sets before
+inference. Local qwen2.5-coder:7b used the existing adapter options and three
+turn ceiling. The neutral arm keeps the schema, paths and one-file instruction.
+It tests selection without explicit dependency advice while advertising reads.
+One paired pass on tiny related fixtures gives weak evidence about repeatability.
+The adapter supplies no fixed sampling seed. Order uses seed 42. No retries.
+
+| Live outcome | Guided | Neutral |
+| --- | ---: | ---: |
+| Exact selection including appropriate skips | 4/6 | 3/6 |
+| Exact selection when reads needed | 3/3 | 0/3 |
+| Reviews with unnecessary calls | 2/6 | 0/6 |
+| Unnecessary calls per request | 2/6 | undefined (zero requests) |
+| Successful MCP reads per request | 6/6 | undefined (zero requests) |
+| Required reads obtained | 4/4 | 0/4 |
+| Native / whole JSON requests | 0 / 6 | 0 / 0 |
+| Complete answers with explicit line numbers | 2/6 | 1/6 |
+| Correctly justified abstention when unapproved | 0/1 | 1/1 |
+| Median complete review seconds | 31.48 | 30.94 |
+
+Manual scoring credits guided irrelevant and sufficient. Guided visible and
+choice quoted the right statement without a numeric line. Guided hidden lacked
+one of two line numbers. Guided unapproved predicted an import failure from
+missing access. Neutral unapproved acknowledged unresolved behavior despite
+misdescribing the visible import. Neutral irrelevant cited line 3 instead of
+2. Neutral sufficient contradicted itself by predicting zero output. Neutral
+visible, hidden and choice missed required evidence. The raw
+[answers and times](../evaluations/helper_trials.jsonl) support rechecking
+the [rubric](../evaluations/helper_rubric.md). Run
+`.venv/bin/python -B -m evaluations.helper_score` for selection and latency.
+For a fresh local trial move the saved log aside and run
+`.venv/bin/python -B -m evaluations.helper_selection` in a standalone process.
+
+Live unauthorized rejection has zero attempts. In separate deterministic
+[adapter tests](../tests/test_review_loop.py), six of six injected requests
+were denied before dispatch, three each in native and JSON form. Each format
+tried an unapproved sibling, unsupported traversal and a repeated read after
+one allowed success. A real scoped MCP subprocess also rejected another visible
+file and enumeration. These probes establish enforcement for those inputs.
+They provide no frequency estimate for spontaneous attempts.
