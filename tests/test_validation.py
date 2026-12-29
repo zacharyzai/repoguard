@@ -99,23 +99,12 @@ def test_scenario_requires_approval_and_shape(monkeypatch):
     ],
 )
 def test_isolated_protocol(monkeypatch, reply, exit_code, expected):
-    def response(value):
-        return SimpleNamespace(returncode=0, stdout=value.encode(), stderr=b"")
-
-    runner = Mock(
-        side_effect=[
-            response(CID),
-            reply if isinstance(reply, Exception) else response(reply),
-            response(exit_code),
-            response(""),
-        ]
-    )
-    monkeypatch.setattr(validation_runner, "docker", runner)
+    runner = simulate(monkeypatch, start=reply, inspect=f"exited {exit_code} false")
     report = validate(
         SOURCE, "demo.py", json.dumps([DIVISION]), approval=DIGEST, image=IMAGE
     )
     assert report["validation"][0]["status"] == expected
-    args = runner.call_args_list[0].args[0]
+    args = runner.call_args_list[1].args[0]
     assert {
         "--network=none",
         "--read-only",
@@ -127,8 +116,8 @@ def test_isolated_protocol(monkeypatch, reply, exit_code, expected):
         "--pull=never",
     } <= set(args)
     assert SOURCE not in args and "--volume" not in args
-    assert runner.call_args_list[1].kwargs["data"] == SOURCE.encode()
-    assert runner.call_args.args[0] == ["rm", "--force", "--volumes", CID]
+    assert runner.call_args_list[3].kwargs["data"] == SOURCE.encode()
+    assert runner.call_args_list[-2].args[0] == ["rm", "--force", "--volumes", CID]
 
 
 def test_cli_uses_one_snapshot(monkeypatch, tmp_path, capsys):
@@ -180,21 +169,7 @@ def test_bad_tool_output_is_not_a_clean_check(monkeypatch):
 
 
 def test_cleanup_failure_disqualifies_evidence(monkeypatch):
-    def ok(text):
-        return SimpleNamespace(returncode=0, stdout=text.encode(), stderr=b"")
-
-    monkeypatch.setattr(
-        validation_runner,
-        "docker",
-        Mock(
-            side_effect=[
-                ok(CID),
-                ok("OBSERVED_ZERO_DIVISION"),
-                ok("0"),
-                OSError("cleanup failed"),
-            ]
-        ),
-    )
+    simulate(monkeypatch, rm=1)
     report = validate(
         SOURCE,
         "a.py",
@@ -203,4 +178,95 @@ def test_cleanup_failure_disqualifies_evidence(monkeypatch):
         image=IMAGE,
     )
     assert report["validation"][0]["status"] == "Validation failed"
-    assert report["methods"]["pytest"]["cleanup_error"] == "cleanup failed"
+    assert (
+        report["methods"]["pytest"]["cleanup_error"]
+        == "remove exact container failed (exit 1)"
+    )
+
+
+@pytest.fixture(autouse=True)
+def recovery_directory(monkeypatch, tmp_path):
+    monkeypatch.setattr(validation_runner.tempfile, "tempdir", str(tmp_path))
+
+
+def simulate(monkeypatch, **faults):
+    token = "a" * 24
+    monkeypatch.setattr(validation_runner.secrets, "token_hex", lambda size: token)
+    identity = f"{CID} /repoguard-validation-{token} {IMAGE} {token}"
+
+    def respond(args, **kwargs):
+        action = args[1] if args[0] == "container" else args[0]
+        if action == "inspect" and ".Config.Labels" in args[3]:
+            action = "ownership"
+        value = faults.get(
+            action,
+            {
+                "image": IMAGE,
+                "create": CID,
+                "ownership": identity,
+                "start": "OBSERVED_ZERO_DIVISION",
+                "inspect": "exited 0 false",
+                "rm": CID,
+                "ls": "",
+            }[action],
+        )
+        if isinstance(value, BaseException):
+            raise value
+        if isinstance(value, int):
+            return SimpleNamespace(returncode=value, stdout=b"", stderr=b"")
+        return SimpleNamespace(returncode=0, stdout=value.encode(), stderr=b"")
+
+    runner = Mock(side_effect=respond)
+    monkeypatch.setattr(validation_runner, "docker", runner)
+    return runner
+
+
+@pytest.mark.parametrize(
+    "action,value,clean",
+    [
+        ("create", subprocess.TimeoutExpired("docker", 10), True),
+        ("create", "", True),
+        ("create", "--all", True),
+        ("start", 1, True),
+        ("start", subprocess.TimeoutExpired("docker", 15), True),
+        ("inspect", 1, True),
+        ("inspect", "running 0 false", True),
+        ("rm", subprocess.TimeoutExpired("docker", 10), False),
+        ("rm", 1, False),
+        ("ls", 1, False),
+        ("ls", CID, False),
+        ("ownership", "foreign", False),
+    ],
+)
+def test_runner_faults(monkeypatch, action, value, clean):
+    runner = simulate(monkeypatch, **{action: value})
+    result = validation_runner.run_scenario(SOURCE, IMAGE, DIGEST)
+    assert result["status"] == "Validation failed"
+    assert result["cleanup_succeeded"] is clean
+    assert result.get("error") or result.get("cleanup_error")
+    commands = [call.args[0] for call in runner.call_args_list]
+    if action in ("create", "ownership"):
+        assert all(cmd[0] != "start" for cmd in commands)
+    if action == "ownership":
+        assert all(cmd[0] != "rm" for cmd in commands)
+    else:
+        assert ["rm", "--force", "--volumes", CID] in commands
+
+
+def test_conflicting_markers(monkeypatch):
+    simulate(monkeypatch, start="OBSERVED_ZERO_DIVISION\nOBSERVED_NORMAL_RETURN")
+    result = validation_runner.run_scenario(SOURCE, IMAGE, DIGEST)
+    assert result["status"] == "Inconclusive"
+    assert list(dict.fromkeys(event["phase"] for event in result["audit"])) == [
+        "preflight",
+        "execution",
+        "observation",
+        "cleanup",
+    ]
+
+
+def test_interrupt(monkeypatch):
+    runner = simulate(monkeypatch, start=KeyboardInterrupt())
+    with pytest.raises(KeyboardInterrupt):
+        validation_runner.run_scenario(SOURCE, IMAGE, DIGEST)
+    assert runner.call_args_list[-2].args[0] == ["rm", "--force", "--volumes", CID]

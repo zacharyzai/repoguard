@@ -225,11 +225,18 @@ from the older hand-labeled runs. The fixed retrieval corpus protects benchmark
 labels when docs change. Recheck live prompt references after editing this
 project's README or architecture guide.
 
-1. Decide how to retain per-run configuration, timing and removal evidence
-   before relying on the CLI alone. A creation timeout can leave a container
-   with no ID available to the caller. The audit observed normal cleanup only.
-2. Decide whether this one input justifies further runtime work. Other source
-   shapes and generated tests remain outside this approval.
+1. **Phase 4 runner recovery.** A developer approves the SHA-256 fingerprint
+   of the two-line fixture and supplies a trusted image ID. The CLI records
+   Docker timings and checks ownership before sending the approved bytes.
+   A zero-division marker needs a clean exit and confirmed removal for Verified.
+   Simulated failures cover lost IDs, interruption and failed cleanup.
+   Earlier live evidence covers the original fixture pair only. Next, check
+   recovery with a separately approved live run. How long should pending
+   records survive temporary directory cleanup?
+2. Keep one fixed scenario. Empty, boundary and invalid inputs need explicit
+   function contracts and controls before a registry would help. Each addition
+   needs a reviewed harness, source grammar, expected observation, scenario
+   approval bound to source digest and immutable image, and a safety review.
 3. **Measure the next change on fresh examples.** Include nonblank inputs,
    equivalent edits and missing helpers. Report inconclusive and invalid answers
    alongside detections and false alarms. Keep live model runs separate from

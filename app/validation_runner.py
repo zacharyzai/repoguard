@@ -1,8 +1,12 @@
 """One approved, bounded pytest scenario in a disposable local container."""
 
 import hashlib
+import os
 import re
+import secrets
 import subprocess
+import tempfile
+import time
 from enum import StrEnum
 
 
@@ -14,7 +18,10 @@ class Status(StrEnum):
     FAILED = "Validation failed"
 
 
-# The test and the invocation are trusted literals. There is no model test slot.
+SCENARIO = "division-by-zero-v1"
+RUN_LABEL = "com.repoguard.validation.run"
+
+# Trusted literals: no model-written test or invocation enters this runner.
 TEST = """
 from subject import buggy_function
 
@@ -48,16 +55,54 @@ def docker(args, *, data=b"", timeout=10):
 
 
 def run_scenario(source: str, image: str, approval: str) -> dict:
-    if approval != hashlib.sha256(source.encode()).hexdigest():
-        return dict(status=Status.UNCLEAR, reason="Approval digest mismatch")
+    digest = hashlib.sha256(source.encode()).hexdigest()
+    record = {
+        "status": Status.FAILED,
+        "scenario": SCENARIO,
+        "behavior": "buggy_function(10) raises ZeroDivisionError",
+        "source_sha256": digest,
+        "image_id": image,
+        "observation": None,
+        "environment": {
+            "network": "none",
+            "root_filesystem": "read-only",
+            "user": "65534:65534",
+            "privileges": "all capabilities dropped; no-new-privileges",
+            "limits": "0.5 CPU, 256 MiB memory, 32 PIDs, 15 s client timeout",
+        },
+        "cleanup_succeeded": False,
+        "audit": [],
+        "commands": [],
+    }
+
+    def note(phase, action, outcome, **details):
+        record["audit"].append(
+            {"phase": phase, "action": action, "outcome": outcome, **details}
+        )
+
+    if approval != digest:
+        record.update(status=Status.UNCLEAR, reason="Approval digest mismatch")
+        note("preflight", "source approval", "rejected")
+        return record
     if not re.fullmatch(
         r"def buggy_function\(x\):\n    return x / [0-9](?:  #[ -~]*)?\n?", source
     ):
-        return dict(status=Status.UNCLEAR, reason="Unsupported scenario")
+        record.update(status=Status.UNCLEAR, reason="Unsupported scenario")
+        note("preflight", "source shape", "rejected")
+        return record
     if not re.fullmatch(r"sha256:[a-f0-9]{64}", image or ""):
-        return dict(status=Status.FAILED, reason="Require a trusted local image ID")
+        record.update(reason="Require a trusted local image ID")
+        note("preflight", "image identity", "rejected")
+        return record
+
+    note("preflight", "source approval and shape", "accepted", sha256=digest)
+    token = secrets.token_hex(12)
+    name = f"repoguard-validation-{token}"
+    record["run_token"] = token
     create = [
         "create",
+        "--name=" + name,
+        "--label=" + RUN_LABEL + "=" + token,
         "--pull=never",
         "--interactive",
         "--network=none",
@@ -79,53 +124,176 @@ def run_scenario(source: str, image: str, approval: str) -> dict:
         "-c",
         HARNESS,
     ]
-    record = dict(status=Status.FAILED, commands=[])
     container = None
+    creation_attempted = False
 
-    def call(args, data=b"", timeout=10):
-        entry = {"argv": DOCKER + args, "timeout_seconds": timeout}
+    def call(phase, action, args, data=b"", timeout=10, allowed=(0,)):
+        entry = {
+            "phase": phase,
+            "action": action,
+            "argv": DOCKER + args,
+            "timeout_seconds": timeout,
+        }
         record["commands"].append(entry)
+        record["audit"].append(entry)
+        started = time.monotonic()
         try:
             result = docker(args, data=data, timeout=timeout)
         except subprocess.TimeoutExpired as exc:
             entry.update(
-                timed_out=True,
+                outcome="timeout",
                 stdout=(exc.stdout or b"").decode(errors="replace"),
                 stderr=(exc.stderr or b"").decode(errors="replace"),
             )
+            raise RuntimeError(f"{action} timed out") from exc
+        except OSError as exc:
+            entry.update(outcome="start failed", error="Docker unavailable")
+            raise RuntimeError(f"{action} could not start") from exc
+        except (KeyboardInterrupt, SystemExit):
+            entry.update(outcome="interrupted")
             raise
+        finally:
+            entry["seconds"] = time.monotonic() - started
         entry.update(
             exit=result.returncode,
             stdout=result.stdout.decode(errors="replace"),
             stderr=result.stderr.decode(errors="replace"),
+            outcome="completed" if result.returncode in allowed else "failed",
         )
-        if result.returncode:
-            raise RuntimeError("Container command failed")
-        return entry["stdout"].strip()
+        if result.returncode not in allowed:
+            raise RuntimeError(f"{action} failed (exit {result.returncode})")
+        return entry["stdout"].strip(), result.returncode
 
-    try:
-        container_id = call(create)
-        if not re.fullmatch("[a-f0-9]{64}", container_id):
-            raise RuntimeError("Invalid container ID")
-        container = container_id
-        output = call(
-            ["start", "--attach", "--interactive", container], source.encode(), 15
+    def owned_id(phase, target):
+        identity, _ = call(
+            phase,
+            "check container ownership",
+            [
+                "container",
+                "inspect",
+                "--format",
+                '{{.Id}} {{.Name}} {{.Image}} {{index .Config.Labels "'
+                + RUN_LABEL
+                + '"}}',
+                target,
+            ],
         )
-        if call(["inspect", "--format", "{{.State.ExitCode}}", container]) != "0":
-            raise RuntimeError("Pytest failed")
+        parts = identity.split()
+        if (
+            len(parts) != 4
+            or not re.fullmatch("[a-f0-9]{64}", parts[0])
+            or parts[1:] != ["/" + name, image, token]
+            or (target != name and parts[0] != target)
+        ):
+            raise RuntimeError("Container ownership mismatch")
+        return parts[0]
+
+    receipt = None
+    phase = "preflight"
+    try:
+        actual_image, _ = call(
+            "preflight",
+            "inspect immutable image",
+            ["image", "inspect", "--format", "{{.Id}}", image],
+        )
+        if actual_image != image:
+            raise RuntimeError("Local image identity does not match approval")
+        note("preflight", "immutable image identity", "accepted", image_id=image)
+
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w", prefix="repoguard-validation-", delete=False
+            ) as receipt:
+                receipt.write(f"{name} {image} {digest}\n")
+                record["recovery_file"] = receipt.name
+        except OSError as exc:
+            raise RuntimeError("Cannot save recovery record") from exc
+        phase = "execution"
+        creation_attempted = True
+        container_id, _ = call("execution", "create container", create)
+        if not re.fullmatch(r"[a-f0-9]{64}", container_id):
+            raise RuntimeError("Container creation returned a missing or invalid ID")
+        container = owned_id(phase, container_id)
+        output, _ = call(
+            "execution",
+            "start attached container",
+            ["start", "--attach", "--interactive", container],
+            source.encode(),
+            15,
+        )
+        phase = "observation"
+        exit_code, _ = call(
+            "observation",
+            "inspect process exit",
+            [
+                "container",
+                "inspect",
+                "--format",
+                "{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}",
+                container,
+            ],
+        )
+        record["observation"] = {"state": exit_code}
+        if exit_code != "exited 0 false":
+            raise RuntimeError("Trusted harness failed")
         markers = [line for line in output.splitlines() if line.startswith("OBSERVED_")]
+        record["observation"].update(markers=markers, process_exit=0)
         if markers == ["OBSERVED_ZERO_DIVISION"]:
             record["status"] = Status.VERIFIED
+            note("observation", "interpret fixed marker", "exception observed")
         elif markers == ["OBSERVED_NORMAL_RETURN"]:
             record["status"] = Status.MISSED
+            note("observation", "interpret fixed marker", "normal return observed")
         else:
-            record["status"] = Status.UNCLEAR
-    except (OSError, subprocess.TimeoutExpired, RuntimeError) as error:
+            record.update(
+                status=Status.UNCLEAR,
+                reason="Missing or conflicting observation markers",
+            )
+            note("observation", "interpret fixed marker", "ambiguous", markers=markers)
+    except RuntimeError as error:
         record["error"] = str(error)
+        note(phase, "run trusted scenario", "failed", error=str(error))
     finally:
-        if container:
+        if creation_attempted:
             try:
-                call(["rm", "--force", "--volumes", container])
-            except (OSError, subprocess.TimeoutExpired, RuntimeError) as error:
-                record.update(status=Status.FAILED, cleanup_error=str(error))
+                # A lost create response can leave a real container behind.
+                target = owned_id("cleanup", container or name)
+                call(
+                    "cleanup",
+                    "remove exact container",
+                    ["rm", "--force", "--volumes", target],
+                )
+                remaining, _ = call(
+                    "cleanup",
+                    "confirm container absent",
+                    [
+                        "container",
+                        "ls",
+                        "--all",
+                        "--quiet",
+                        "--no-trunc",
+                        "--filter=id=" + target,
+                    ],
+                )
+                if remaining:
+                    raise RuntimeError("Container still exists after removal")
+                record["cleanup_succeeded"] = True
+                note("cleanup", "remove and confirm exact container", "succeeded")
+            except RuntimeError as error:
+                record["cleanup_error"] = str(error)
+                note("cleanup", "confirm removal", "failed", error=str(error))
+        else:
+            record["cleanup_succeeded"] = True
+            note("cleanup", "container cleanup", "not required")
+        if receipt and record["cleanup_succeeded"]:
+            try:
+                os.unlink(receipt.name)
+            except OSError:
+                record["cleanup_succeeded"] = False
+                record["cleanup_error"] = "Recovery file removal failed"
+        if not record["cleanup_succeeded"]:
+            record["status"] = Status.FAILED
+            record.setdefault("cleanup_error", "Cleanup could not be established")
+        elif "error" in record:
+            record["status"] = Status.FAILED
     return record

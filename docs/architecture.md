@@ -282,3 +282,22 @@ Changing port or repository path changes the visible history. Another checkout
 at the same path can reuse the key. Delete sensitive reports or clear site data.
 Local processes and other users of the browser profile are part of the trust
 boundary. See the [frontend walkthrough](../frontend/README.md).
+
+### Recovering an interrupted division check
+
+When a developer approves the digest for buggy_function(10), the runner saves
+the random container name, image ID and digest in a private temporary file
+matching `repoguard-validation-*` before create. The JSON audit records each
+command's duration and outcome. Environment settings describe requested limits.
+The runner checks image identity and requires Docker to report an exited
+process with code zero and no out-of-memory kill before interpreting markers.
+
+After a crash, first establish that the run has stopped. On the fixed socket,
+list candidates with `docker --host unix:///var/run/docker.sock container ls -a --no-trunc --filter label=com.repoguard.validation.run`.
+Inspect the exact saved name and match its name, image ID and run label
+(the random suffix) against the private record. Remove only that inspected
+full 64-character ID with `docker --host unix:///var/run/docker.sock rm --force --volumes FULL_ID`.
+Confirm a successful empty listing filtered by that ID. A delayed create can
+appear later. Recheck after the daemon settles. Missing records, identity
+conflicts and lookup failures require manual investigation. Temporary files
+can expire and a hard kill can interrupt cleanup.

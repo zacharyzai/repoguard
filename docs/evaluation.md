@@ -474,3 +474,11 @@ warning. They cannot estimate production false alarms, general bug coverage
 or model accuracy. A new use of an already undefined symbol can be missed.
 The earlier combined review raised three false alarms on 16 controls with
 13 unusable control responses. It remains outside the hook.
+
+### Phase 4 runner recovery simulations
+
+Mock Docker responses exercise lost create replies, malformed IDs, ownership
+mismatch, interrupted or timed-out attachment, startup and inspection failures,
+conflicting markers and removal or confirmation failures. A simulated exception
+marker survives in observation evidence when removal fails and the verdict
+becomes Validation failed. Earlier live measurements apply to the original pair.
