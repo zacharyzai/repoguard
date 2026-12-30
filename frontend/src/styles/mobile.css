@@ -121,10 +121,13 @@
     min-height: 0;
   }
   .standby {
-    min-height: 275px;
+    min-height: 180px;
   }
-  .blueprint {
-    width: 130px;
+  .workspace:has(.phase.issue) #results {
+    grid-row: 1;
+  }
+  .jumpLinks a {
+    padding-block: 10px;
   }
   .jumpLinks {
     display: flex;

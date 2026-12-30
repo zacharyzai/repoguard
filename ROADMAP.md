@@ -391,3 +391,20 @@ explains CLI outcomes. Live health and per-claim verdicts remain unavailable.
   Ruff and Git whitespace checks. No inference or runtime validation ran.
 - Next check keyboard and screen reader use on a long diff in Safari. Does
   the new evidence grouping help a developer distinguish a rule from impact?
+
+### Phase 4 · Dashboard browser QA
+
+- Removed the decorative waiting illustration, raised preview errors above
+  the mobile editor, darkened secondary text and limited long list titles to
+  two lines. Escape now brings the originating finding back into view.
+- Live local Chromium against Python, 320–1440 px. An undefined name on
+  line 2 produced Ruff F821. A separate local 7B response remained unverified.
+  With Ollama disconnected the report retained diagnostics and showed Partial.
+  Checked navigation, history, Markdown download, keyboard wrapping, empty
+  references, oversized preview recovery UI and scrolling a 1,028-row diff.
+- Browser fixtures stressed long prose and diagnostics. Inconclusive and
+  failed validation are guide definitions only. No runtime checks ran.
+  Node 12 passed, build passed, Python 294 passed with optional Inspector
+  skipped, Ruff and whitespace checks passed.
+- Next verify Safari with VoiceOver. Can users identify similarly named
+  files in the narrow native picker before running a review?

@@ -3,7 +3,6 @@ import { computed, onUnmounted, ref, watch } from "vue";
 import { useReviewStore } from "../stores/review.js";
 import { unavailable } from "../services/evidence.js";
 import Icon from "./Icon.vue";
-import ReviewArt from "./ReviewArt.vue";
 import EvidenceReport from "./EvidenceReport.vue";
 import EvidenceKey from "./EvidenceKey.vue";
 import ReportActions from "./ReportActions.vue";
@@ -66,8 +65,7 @@ const active = computed(() => review.phase === "Reviewing");
       >
     </div>
     <div v-if="!review.latest" class="standby" :key="title">
-      <ReviewArt v-if="!issue" />
-      <Icon v-else name="info" />
+      <Icon v-if="issue" name="info" />
       <h3>{{ title }}</h3>
       <p v-if="issue" role="alert">{{ review.error }}</p>
       <p v-else-if="active">

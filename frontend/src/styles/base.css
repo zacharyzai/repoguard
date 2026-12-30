@@ -156,7 +156,7 @@ input[type="checkbox"] {
   color: var(--muted);
 }
 ::placeholder {
-  color: #646a60;
+  color: #565d51;
 }
 .primary {
   background: var(--action);
@@ -329,7 +329,7 @@ nav .count {
 }
 .filelist small {
   font-size: 0.75rem;
-  color: #646a60;
+  color: #565d51;
   line-height: 1.45;
   margin-top: 2px;
 }
@@ -374,7 +374,7 @@ nav .count {
   max-width: 40vw;
 }
 .crumb span {
-  color: #9ca393;
+  color: #656e60;
 }
 .connection {
   font-size: 0.8125rem;

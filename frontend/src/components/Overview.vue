@@ -68,7 +68,7 @@ const latest = computed(() => review.latest || recent.value[0]);
         class="historyRow"
         @click="$emit('open', r.id)"
       >
-        <Icon name="file" /><strong>{{ r.path }}</strong
+        <Icon name="file" /><strong :title="r.path">{{ r.path }}</strong
         ><span>{{ scope(r) }}</span
         ><time>{{ new Date(r.time).toLocaleString() }}</time
         ><Icon name="next" />

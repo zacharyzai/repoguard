@@ -94,7 +94,7 @@ function remove() {
           @click="select(item.id)"
         >
           <Icon name="file" /><span
-            ><strong>{{ item.path }}</strong
+            ><strong :title="item.path">{{ item.path }}</strong
             ><small
               >{{ scope(item) }} · {{ item.model }} ·
               {{ item.paths.length }} references</small

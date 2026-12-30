@@ -46,7 +46,9 @@ function locate(line, back) {
   row.focus({ preventScroll: true });
   row.scrollIntoView({ block: "nearest" });
   row.onkeydown = (event) => {
-    if (event.key === "Escape") back.focus();
+    if (event.key !== "Escape") return;
+    back.focus({ preventScroll: true });
+    back.scrollIntoView({ block: "center", inline: "nearest" });
   };
   return true;
 }
