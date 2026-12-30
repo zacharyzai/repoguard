@@ -1,3 +1,4 @@
+import { observations, unavailable } from "../services/evidence.js";
 import { defineStore } from "pinia";
 import { listFiles, previewFile, runReview } from "../services/api.js";
 
@@ -16,6 +17,9 @@ export const useReviewStore = defineStore("review", {
     phase: "Idle",
     error: "",
     latest: null,
+    lastModel: "Unchecked",
+    lastResponse: null,
+    wrap: false,
   }),
 
   getters: {
@@ -29,6 +33,16 @@ export const useReviewStore = defineStore("review", {
   },
 
   actions: {
+    // Space for unsaved work is scoped to the active preview.
+    mayReplace(saved) {
+      return (
+        !this.latest ||
+        saved.some((row) => row.id === this.latest.id) ||
+        confirm(
+          "Replace the unsaved review? Cancel to save or download it first.",
+        )
+      );
+    },
     // A new preview invalidates the previous model response immediately.
     async preview(changes = {}, refresh = false) {
       if (this.busy) return;
@@ -85,7 +99,11 @@ export const useReviewStore = defineStore("review", {
       this.error = "";
       try {
         const result = await runReview(this.settings);
+        this.lastResponse = Date.now();
+        this.lastModel =
+          result.findings === unavailable ? "Unavailable" : "Response received";
         this.latest = {
+          evidence: observations(result.ruff),
           ...this.settings,
           id: crypto.randomUUID(),
           time: Date.now(),
@@ -96,6 +114,8 @@ export const useReviewStore = defineStore("review", {
         };
         this.phase = "UNVERIFIED";
       } catch (error) {
+        // A rejected snapshot needs a fresh preview before another review.
+        if (error.message?.includes("Refresh the preview")) this.snapshot = "";
         this.phase = "Error";
         this.error = error.message;
       }

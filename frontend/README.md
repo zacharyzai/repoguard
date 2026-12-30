@@ -49,7 +49,7 @@ can show it even before you ask Qwen for advice. Follow that click in this order
   such as the copy button timer inside the relevant component.
 - `src/services/` handles HTTP and browser storage.
 - `src/styles/` contains the shared colors, workspace, history and mobile
-  rules. Bootstrap's responsive grid places the preview and findings beside
+  rules. The workspace grid places the preview and findings beside
   each other on wider screens and stacks them on phones.
 - `tests/` uses Node's built-in test runner and simulated browser services.
 
@@ -64,3 +64,28 @@ The watch command does not start a second server.
 Use `npm --prefix frontend test` to check the stores. Run
 `npm --prefix frontend run build` before building a Python wheel. Git ignores
 the compiled output. Edit the Vue source and keep the npm lockfile with it.
+
+## Dashboard navigation
+
+The root URL opens Code review. Switch to Overview for the active repository,
+loaded file count and recent browser saves. Use History to filter local
+reports, compare the same path and scope, export or delete. Settings shows
+the model configured by the server and provides reference and wrapping
+preferences for this page session. Navigation leaves the active Pinia
+workspace mounted. Reloading clears unsaved reviews and tab preferences.
+
+For example, when a developer adds a reference to an undefined name, expand
+F821 under Ruff and activate the location. The viewer maps the new-file row
+to the patch, skipping metadata and removed lines. Escape returns focus to
+the diagnostic. Refresh before comparing a saved snapshot to a disk change.
+A stale badge compares against the loaded preview, since saved reports have
+no direct access to the file on disk.
+
+The API serves one repository. The browser has no project switch or live
+Ollama health endpoint. Model availability reflects the last review response
+in this tab, including the server's unavailable message. The dashboard cannot
+stream partial reports or run claim validation. The evidence guide defines
+CLI outcomes. A dashboard finding never inherits verification from model text.
+New local saves include static diagnostic fields for display alongside the
+text report. Legacy records continue to use text. Reports can quote sensitive
+source, so review the save prompt and use a private browser profile.

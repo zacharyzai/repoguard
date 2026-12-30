@@ -8,3 +8,8 @@ __pycache__/
 .DS_Store
 frontend/node_modules/
 app/web/dist/
+
+# Local Codex design resources, restored from docs/frontend-skills.md
+/.agents/skills/ui-ux-pro-max/
+/.agents/skills/emil-design-eng/
+/.agents/skills/improve-animations/

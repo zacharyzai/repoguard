@@ -1,157 +1,135 @@
 <script setup>
 import { computed, onUnmounted, ref, watch } from "vue";
 import { useReviewStore } from "../stores/review.js";
-import { useHistoryStore } from "../stores/history.js";
+import { unavailable } from "../services/evidence.js";
+import Icon from "./Icon.vue";
 import ReviewArt from "./ReviewArt.vue";
-import ReviewText from "./ReviewText.vue";
-
+import EvidenceReport from "./EvidenceReport.vue";
+import EvidenceKey from "./EvidenceKey.vue";
+import ReportActions from "./ReportActions.vue";
+defineEmits(["locate"]);
 const review = useReviewStore();
-const history = useHistoryStore();
-const notice = ref("");
 const elapsed = ref(0);
-const copied = ref(false);
-const saved = computed(() =>
-  history.rows.some((row) => row.id === review.latest?.id),
-);
-let clock, resetCopy;
-
+let clock;
 watch(
   () => review.phase,
   (phase) => {
-    notice.value = "";
-    copied.value = false;
     clearInterval(clock);
     if (phase === "Reviewing") {
       elapsed.value = 0;
       const start = Date.now();
-      clock = setInterval(() => {
-        elapsed.value = Math.floor((Date.now() - start) / 1000);
-      }, 1000);
+      clock = setInterval(
+        () => (elapsed.value = Math.floor((Date.now() - start) / 1000)),
+        1000,
+      );
     }
   },
+  { immediate: true },
 );
-onUnmounted(() => {
-  clearInterval(clock);
-  clearTimeout(resetCopy);
-});
-
-const message = computed(() => {
-  switch (review.phase) {
-    case "Loading":
-      return ["Preparing preview…", "Reading your file locally."];
-    case "Reviewing":
-      return [
-        "Review in progress",
-        "Waiting for local Ollama · " + elapsed.value + "s",
-      ];
-    case "Paused":
-      return ["Couldn’t load preview", review.error];
-    case "Error":
-      return ["Review stopped", review.error];
-    case "Unchanged":
-      return [
-        "No changes to review",
-        "Choose Whole file to check the entire file.",
-      ];
-    default:
-      return [
-        "Ready to review",
-        "Click Run review to see possible bugs, suggested tests, and ways to fix them.",
-      ];
-  }
-});
-
-const markdown = computed(() => {
-  const row = review.latest;
-  if (!row) return "";
-  return [
-    "# RepoGuard review",
-    "Status: UNVERIFIED",
-    row.path,
-    row.diff ? "Changes since HEAD" : "Whole file",
-    row.model,
-    "References supplied: " + (row.paths.join(", ") || "none"),
-    row.staticReport || "",
-    "## Model-suspected · UNVERIFIED",
-    row.findings,
-  ].join("\n\n");
-});
-
-async function copyReport() {
-  try {
-    await navigator.clipboard.writeText(markdown.value);
-    copied.value = true;
-    resetCopy = setTimeout(() => {
-      copied.value = false;
-    }, 1800);
-  } catch {
-    notice.value = "Clipboard unavailable. Download the report instead.";
-  }
-}
-
-function saveLocally() {
-  if (
-    !confirm(
-      "Save this review in this browser? It may quote private code. " +
-        "Anyone using this profile can read it. Only the latest 20 saved reviews are kept.",
-    )
-  )
-    return;
-  try {
-    history.save(review.workspace, review.latest);
-    notice.value = "";
-  } catch {
-    notice.value =
-      "Browser storage unavailable or full. Download the report instead.";
-  }
-}
-
-function downloadReport() {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(
-    new Blob([markdown.value], { type: "text/markdown" }),
-  );
-  link.download = "repoguard-review.md";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
-}
+onUnmounted(() => clearInterval(clock));
+const issue = computed(() => ["Error", "Paused"].includes(review.phase));
+const partial = computed(
+  () =>
+    review.latest?.findings === unavailable || !!review.latest?.evidence?.error,
+);
+const state = computed(() =>
+  review.latest ? (partial.value ? "Partial" : "Complete") : review.phase,
+);
+const title = computed(
+  () =>
+    ({
+      Loading: "Preparing preview…",
+      Paused: "Preview unavailable",
+      Error: "Review stopped",
+      Reviewing: "Reviewing locally",
+      Unchanged: "No changes since HEAD",
+    })[review.phase] || "Ready for review",
+);
+const ruff = computed(() => review.latest?.evidence);
+const active = computed(() => review.phase === "Reviewing");
 </script>
-
 <template>
-  <section class="results" :aria-busy="review.busy">
-    <div class="panelhead">
-      <svg><use href="#spark" /></svg>
-      <h2>Code review</h2>
-      <span id="status" role="status" :class="{ warn: review.latest }">{{
-        review.phase
-      }}</span>
+  <section class="paper results" aria-labelledby="findings">
+    <div class="sectionBar">
+      <Icon name="pulse" />
+      <h2 id="findings">Findings</h2>
+      <span
+        class="phase end"
+        :class="{
+          issue,
+          completed: review.latest && !partial,
+          partial,
+          waiting: active,
+        }"
+        role="status"
+        ><i></i>{{ state }}</span
+      >
     </div>
-    <div v-if="review.latest" id="report">
-      <div v-if="review.latest.staticReport" class="mb-3 pb-2 border-bottom">
-        <strong>Tool-detected · Ruff</strong>
-        <div class="text-break" style="white-space: pre-wrap">
-          {{ review.latest.staticReport }}
-        </div>
+    <div v-if="!review.latest" class="standby" :key="title">
+      <ReviewArt v-if="!issue" />
+      <Icon v-else name="info" />
+      <h3>{{ title }}</h3>
+      <p v-if="issue" role="alert">{{ review.error }}</p>
+      <p v-else-if="active">
+        Waiting for the review response ·
+        <span class="mono" aria-live="off">{{ elapsed }}s</span>
+      </p>
+      <p v-else-if="review.phase === 'Unchanged'">
+        Switch to Whole file to review the saved source.
+      </p>
+      <p v-else-if="review.phase === 'Loading'">Reading the selected file.</p>
+      <p v-else>
+        Run a review to see Ruff diagnostics and model suggestions for this
+        {{ review.diff ? "diff" : "file" }}.
+      </p>
+      <button v-if="issue" @click="review.refresh()">
+        <Icon name="refresh" />Refresh preview
+      </button>
+      <button
+        v-if="review.phase === 'Unchanged'"
+        @click="review.preview({ diff: false })"
+      >
+        Show whole file
+      </button>
+    </div>
+    <template v-else>
+      <ReportActions :row="review.latest" :key="review.latest.id" live />
+      <EvidenceReport
+        :row="review.latest"
+        :key="review.latest.id"
+        linkable
+        @locate="(line, back) => $emit('locate', line, back)"
+      />
+    </template>
+    <section class="evidence">
+      <div class="subhead">
+        <h3>Validation evidence</h3>
+        <EvidenceKey />
       </div>
-      <p>Model-suspected · Check each AI finding against the code.</p>
-      <ReviewText :findings="review.latest.findings" />
-      <button id="copy" @click="copyReport">
-        <svg><use href="#icon-copy" /></svg>
-        <span>{{ copied ? "Copied" : "Copy report" }}</span>
-      </button>
-      <button id="keep" :disabled="saved" @click="saveLocally">
-        {{ saved ? "Saved" : "Save locally" }}
-      </button>
-      <button id="save" @click="downloadReport">Download .md</button>
-      <div id="notice" role="status">{{ notice }}</div>
-    </div>
-    <div v-else id="empty" class="empty">
-      <ReviewArt />
-      <h3 id="message">{{ message[0] }}</h3>
-      <p id="hint">{{ message[1] }}</p>
-    </div>
-    <div class="model">
-      Ollama <span id="model">{{ review.model }}</span>
-    </div>
+      <div class="evidenceRow">
+        <Icon name="code" />Ruff
+        <span class="end" :class="{ issue: ruff?.error }">{{
+          ruff?.error
+            ? "Incomplete"
+            : ruff
+              ? ruff.findings.length +
+                (ruff.findings.length === 1 ? " diagnostic" : " diagnostics")
+              : review.latest
+                ? "See report"
+                : active
+                  ? "Pending"
+                  : "Not run"
+        }}</span>
+      </div>
+      <div class="evidenceRow">
+        <Icon name="box" />Runtime validation <span class="end">CLI only</span>
+      </div>
+      <div v-if="review.latest" class="evidenceRow">
+        <Icon name="info" />Model claims
+        <span class="end">{{
+          review.latest.findings === unavailable ? "Unavailable" : "Unverified"
+        }}</span>
+      </div>
+    </section>
   </section>
 </template>

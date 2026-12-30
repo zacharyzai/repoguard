@@ -1,71 +1,153 @@
 <script setup>
-import { computed } from "vue";
+import { computed, ref, watch, onUnmounted } from "vue";
 import { useReviewStore } from "../stores/review.js";
-
+import { sourceRows, highlight } from "../services/evidence.js";
+import Icon from "./Icon.vue";
 const review = useReviewStore();
-const lines = computed(() => review.code.replace(/\n$/, "").split("\n"));
-
-// Each token stays plain text, even when a file contains HTML.
-function highlight(line) {
-  const pattern =
-    /(#.*|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:def|return|if|else|elif|class|import|from|raise|async|await|for|in|try|except|with|as|not|and|or)\b|\b\d+\b|\b\w+(?=\())/g;
-  return line.split(pattern).map((text, index) => {
-    let kind = "";
-    if (index % 2) {
-      if (text.startsWith("#")) kind = "comment";
-      else if (/^["'\d]/.test(text)) kind = "literal";
-      else kind = line.includes(text + "(") ? "fn" : "keyword";
-    }
-    return { text, kind };
-  });
+const rows = computed(() => sourceRows(review.code, review.diff));
+const source = ref(null),
+  current = ref(null),
+  copied = ref("");
+const expanded = ref(false);
+let timer;
+onUnmounted(() => clearTimeout(timer));
+const stats = computed(() => {
+  if (!review.diff)
+    return rows.value.length + (rows.value.length === 1 ? " line" : " lines");
+  if (rows.value[0]?.type === "raw") return "Raw patch";
+  return (
+    "+" +
+    rows.value.filter((r) => r.type === "add").length +
+    "   −" +
+    rows.value.filter((r) => r.type === "del").length
+  );
+});
+watch(
+  () => review.snapshot,
+  () => {
+    current.value = null;
+    copied.value = "";
+  },
+);
+async function copy() {
+  clearTimeout(timer);
+  try {
+    await navigator.clipboard.writeText(review.code);
+    copied.value = "Copied";
+  } catch {
+    copied.value = "Copy failed";
+  }
+  timer = setTimeout(() => (copied.value = ""), 2000);
 }
-
-function diffColor(line) {
-  if (line.startsWith("+")) return "add";
-  if (line.startsWith("-")) return "del";
-  if (line.startsWith("@@")) return "hunk";
+function locate(line, back) {
+  const row = source.value?.querySelector('[data-new="' + line + '"]');
+  if (!row) return false;
+  current.value = line;
+  row.focus({ preventScroll: true });
+  row.scrollIntoView({ block: "nearest" });
+  row.onkeydown = (event) => {
+    if (event.key === "Escape") back.focus();
+  };
+  return true;
 }
+defineExpose({ locate });
 </script>
-
 <template>
-  <section class="editor">
-    <div class="panelhead">
-      <svg><use href="#icon-file" /></svg>
-      <h2 id="title">{{ review.path.split("/").pop() || "Source" }}</h2>
-      <span id="lines" v-if="review.code"
-        >{{ lines.length }} {{ lines.length === 1 ? "line" : "lines" }}</span
-      >
-    </div>
-    <div
-      id="source"
-      :key="review.snapshot"
-      tabindex="0"
-      aria-label="Code preview"
-    >
-      <template v-if="review.code">
-        <div
-          v-for="(line, index) in lines"
-          :key="index"
-          class="line"
-          :data-n="index + 1"
-          :class="review.diff && diffColor(line)"
+  <section class="editor" :class="{ expanded }" aria-labelledby="codeTitle">
+    <header class="editorHead">
+      <Icon name="code" />
+      <h2 id="codeTitle">{{ review.diff ? "Git diff" : "Source code" }}</h2>
+      <span class="tally">{{ review.code ? stats : "" }}</span>
+      <div class="end">
+        <span role="status" class="copied">{{ copied }}</span>
+        <button
+          :aria-pressed="review.wrap"
+          aria-label="Wrap long lines"
+          title="Wrap long lines"
+          @click="review.wrap = !review.wrap"
         >
-          <template v-if="review.diff">{{ line }}</template>
-          <template v-else>
-            <span
-              v-for="(part, i) in highlight(line)"
+          <Icon name="wrap" />
+        </button>
+        <button
+          :disabled="!review.code"
+          title="Copy source or patch"
+          aria-label="Copy source or patch"
+          @click="copy"
+        >
+          <Icon :name="copied === 'Copied' ? 'check' : 'copy'" />
+        </button>
+        <button
+          :aria-label="expanded ? 'Restore editor' : 'Expand editor'"
+          :title="expanded ? 'Restore editor' : 'Expand editor'"
+          @click="expanded = !expanded"
+        >
+          <Icon :name="expanded ? 'close' : 'fit'" />
+        </button>
+      </div>
+    </header>
+    <div
+      ref="source"
+      id="source"
+      tabindex="0"
+      role="region"
+      :key="review.snapshot"
+      :aria-label="review.diff ? 'Unified diff' : 'Python source'"
+      :class="{ wrapCode: review.wrap, patch: review.diff }"
+    >
+      <div class="codeBody" v-if="rows.length">
+        <div
+          class="sourceLine"
+          v-for="(row, index) in rows"
+          :key="index"
+          :class="[row.type, { focused: row.now === current }]"
+          :data-new="row.now"
+          :tabindex="row.now ? -1 : undefined"
+        >
+          <span v-if="review.diff" class="numberCell"
+            ><span v-if="row.old" class="visually-hidden">Old line </span
+            >{{ row.old }}</span
+          >
+          <span class="numberCell"
+            ><span class="visually-hidden" v-if="review.diff && row.now"
+              >New line </span
+            >{{ row.now }}</span
+          >
+          <span class="prefix">{{
+            row.type === "add" ? "+" : row.type === "del" ? "−" : ""
+          }}</span>
+          <code
+            v-if="
+              row.type === 'hunk' || row.type === 'meta' || row.type === 'raw'
+            "
+            >{{ row.text }}</code
+          >
+          <code v-else
+            ><span
+              v-for="(token, i) in highlight(row.text)"
               :key="i"
-              :class="part.kind"
-              >{{ part.text }}</span
-            >
-          </template>
+              :class="token.type"
+              >{{ token.text }}</span
+            ></code
+          >
         </div>
-      </template>
-      <span v-else-if="review.phase === 'Loading'">Loading…</span>
-      <span v-else-if="review.phase === 'Unchanged'"
-        >No changes since HEAD.</span
-      >
-      <span v-else>Preview unavailable.</span>
+      </div>
+      <p v-else>
+        {{
+          review.phase === "Loading"
+            ? "Reading preview…"
+            : review.phase === "Unchanged"
+              ? "No changes since HEAD."
+              : "Preview unavailable."
+        }}
+      </p>
     </div>
+    <footer class="editorFoot">
+      <span><i class="pyMark"></i>Python</span>
+      <span v-if="review.diff">Changes since HEAD</span>
+      <span v-else>UTF-8</span>
+      <span class="end mono">{{
+        review.snapshot ? "Preview " + review.snapshot.slice(0, 7) : ""
+      }}</span>
+    </footer>
   </section>
 </template>

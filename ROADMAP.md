@@ -297,3 +297,97 @@ passed three tests and built the UI. The installed commands and assets passed
 locally. Hosted Linux evidence for Python 3.11 through 3.14 is pending.
 Next inspect the first authorized Actions run. Review the lockfile audit
 findings separately. Live model quality and runtime isolation remain local.
+
+### Phase 4 structured response diagnosis
+
+When a developer makes an equivalent access edit, Qwen can report a defect
+at line zero. The strict parser rejects the location. The [local replay](docs/evaluation.md#qwen-structured-response-diagnostics)
+found 10 zero-line and seven out-of-range alerts among the 17 invalid results.
+Historical raw answers are unavailable. Simpler generation matched the
+baseline. Enforcing legal line choices flagged all 16 safe edits and all four
+fresh controls. Keep the production reviewer unchanged. Offline tests exercise
+diagnostics and scoring. Next check safe judgments and justified abstentions
+on independently labeled edits before reconsidering output constraints.
+
+### Phase 4 local model size pilot
+
+When a developer adds a discount instead of subtracting it, 7B identified
+the regression and 3B cited a nonexistent line. The [live pilot](docs/evaluation.md#m3-model-size-pilot)
+found 1/4 exact hits at 3B and 2/4 at 7B with all safe responses invalid.
+3B used less memory and answered faster. Keep 7B pending evidence. One
+battery-powered pass leaves order and swap effects open. Await approval
+before testing all 32 historical changes and 12 frozen new changes.
+
+### Phase 4 size pilot failure analysis
+
+When a developer rewrites discount subtraction equivalently, neither local
+model returned a usable safe verdict. The [controlled replay](docs/evaluation.md#qwen-size-pilot-failure-diagnosis)
+reproduced eight zero-line alerts and three impossible locations. The original
+schema helped 7B parse successfully. Doubling the cap changed no decision.
+Keep the 96-token reference for comparison. Offline tests cover classification
+and paired scoring. Missing original text limits causal conclusions. Check
+explicit safe decisions on separate development controls before fresh inference.
+
+### Phase 4 verdict-first development check
+
+A developer reverses the operands of an equivalent integer cutoff. Both
+explicit reviews claimed a behavior change on the right line. The
+[live comparison](docs/evaluation.md#verdict-first-on-fresh-development-edits)
+raised usable responses from 2 to 7 for 3B and 5 to 8 for 7B out of nine each.
+Neither abstained on missing helpers. Keep the production prompt and model.
+Offline tests cover nullable fields and actual changed rows. A single author
+reviewed the explanations. Next isolate verdict-only behavior on new controls
+and seek independent labels before scaling.
+
+### Phase 4 comparison observations
+
+A developer changes a gate to exclude its lower endpoint. The standalone
+[integer predicate check](docs/evaluation.md#phase-4-integer-comparison-pilot)
+reports the exact value and both outcomes. Offline checks matched 7/7 changes
+with witnesses, 8/8 equivalences and 9/9 unsupported pairs on newly authored
+inputs. Keep this opt-in and separate from Ruff and AI. No model or runtime
+trial was involved. Exact integer types remain an assumption. Next investigate
+whether reviewers can reliably pair predicates and establish integer types
+before considering any normal review integration.
+
+### Phase 4 dashboard design resources
+
+When a developer renames a variable and misses one reference, keep the Ruff
+line and the model's unverified explanation distinguishable. Three local
+[Codex skills](docs/frontend-skills.md) are available for later dashboard
+work. Inspection confirmed the Vue catalog and component review references.
+Visual work awaits a separate request. Next check the current review panel
+with long synthetic diagnostics and keyboard navigation. Which evidence is
+hardest to locate remains open.
+
+### Phase 4 dashboard design audit
+
+When a developer renames a guard input incorrectly, patch row 6 can correspond
+to source line 2. The [frontend plan](docs/frontend-audit.md) prioritizes true
+source locations and separate tool and model evidence. Source inspection and
+two existing screenshots establish the layout risks. Three Node tests passed
+with simulated responses and storage. Browser behavior and visual acceptance
+remain open. The API supplies no individual verified verdict. Next review
+the four proposed screens with the developer before any implementation.
+
+### Phase 4 · Vue review workspace
+
+A developer changes the divisor to an unbound name on line 2. The dashboard
+keeps the existing preview fingerprint and uses Ruff's new-file location to
+focus that line in the patch. [Dashboard navigation](frontend/README.md#dashboard-navigation)
+keeps tool evidence separate from unverified model suggestions in the
+workspace, history and exports. One local repository is available per server.
+Keep Vue, Pinia, the production API and the build contract. The evidence guide
+explains CLI outcomes. Live health and per-claim verdicts remain unavailable.
+
+- Local integration used the built dashboard, trusted local Python server,
+  disposable example workspaces and Chromium. A Ruff F821 link reached new
+  line 2. With the model endpoint deliberately unavailable the static result
+  survived and the report displayed Partial. Stale input blocked the run.
+  Browser checks covered references, history comparison, deletion, Markdown
+  download, navigation, reduced motion and widths from 320 to 1440.
+- Offline checks passed 12 Node tests including simulated API and storage,
+  the production build, 294 Python tests with one optional Inspector skip,
+  Ruff and Git whitespace checks. No inference or runtime validation ran.
+- Next check keyboard and screen reader use on a long diff in Safari. Does
+  the new evidence grouping help a developer distinguish a rule from impact?

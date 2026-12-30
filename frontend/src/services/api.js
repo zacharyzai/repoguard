@@ -9,7 +9,14 @@ async function request(route, settings) {
     : {};
 
   const response = await fetch("/api/" + route, options);
-  const data = await response.json();
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error(
+      "Unexpected dashboard response. Check the local server and refresh.",
+    );
+  }
   if (!response.ok) throw new Error(data.error || "Dashboard request failed.");
   return data;
 }

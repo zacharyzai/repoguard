@@ -718,3 +718,447 @@ tried an unapproved sibling, unsupported traversal and a repeated read after
 one allowed success. A real scoped MCP subprocess also rejected another visible
 file and enumeration. These probes establish enforcement for those inputs.
 They provide no frequency estimate for spontaneous attempts.
+
+## Qwen structured response diagnostics
+
+A developer changes a discount from subtraction to addition. On the replay
+Qwen identified the calculation error on line 3. On a safe access edit it
+returned a defect with line zero. Both responses passed the original JSON
+schema. Python accepted only the first pair. The second reply gives no
+usable alert location. Discarding it from the safe denominator would hide
+a failure. Treating it as safe would reverse the proposed judgment.
+
+### What survives from previous experiments
+
+* The [paired log](../evaluations/change_run.jsonl) kept normalized alerts,
+  states, wall times and stop reasons. All 17 invalid replies out of 32 ended
+  with stop. Their contents and token counts were discarded. Their precise
+  causes cannot be recovered. Fifteen usable replies were alerts, including
+  seven mismatched alerts on regressions. The combined reviewer reuses these
+  calls. Its invalid count describes a different outcome.
+* The [transfer log](../evaluations/cross_results.jsonl) retains replies.
+  All 23 invalid replies parsed as objects. Sixteen reported other at line 0.
+  Seven cited line 3 for two-line files. The model abstained 18 times. Twelve
+  matched the missing vendor implementation, three were on guards and three
+  on safe edits. This log lacks generation counts and stop reasons.
+* The [split pilot](../evaluations/split_run.jsonl) retained replies and usage.
+  The one invalid stage B judgment stopped at length after 192 generated tokens
+  in unfinished JSON. Count this once as malformed with a length stop. Its
+  longer evidence and citation task has a different budget and prompt.
+  The single valid unknown came on a safe edit. These datasets stay separate.
+
+### Diagnostic protocol
+
+Use the frozen [change builder and scorer](../evaluations/benchmark_changes.py).
+The [local probe](../evaluations/format_probe.py) delegates patch construction,
+prompt, chat framing and strict parsing to that benchmark. All variants keep
+the same source, seed 42, temperature 0.1, 8192 context and local
+qwen2.5-coder:7b. Only synthetic patches reach loopback Ollama. No helper,
+label, hint about expected defects or tool output enters the prompt. All code
+and generated strings remain inert. One observation per condition and edit.
+
+* Original uses the existing kind enum and nonnegative integer at 96 tokens.
+* Simple retains two required fields typed string and integer. It drops the
+  enumeration, lower bound and ban on additional keys during generation.
+  The original scorer still enforces every restriction. These two arms alternate
+  order by edit. The longer-budget check repeats the first four shuffled edits
+  with the original schema at 192 tokens, always last.
+* [Coupled](../evaluations/format_probe.py) supplies two mutually exclusive
+  object alternatives to Ollama using oneOf. Safe and unknown require zero.
+  Each alert requires a line between 1 and the new file length. This arm
+  was selected after early frozen observations and run separately. It uses
+  only file length and the vocabulary, with no answer key. It allows every
+  pair accepted by the original parser. It can still select a wrong line.
+
+The eight [fresh edits](../evaluations/format_holdout.json) were written and
+labeled before inference and held apart from prompt development. They pair
+a defect with a conservative rewrite for toll arithmetic, shelf lookup, an
+empty-string check and integer division. Assume ordinary integer inputs for
+arithmetic and strings for the guard. These are small synthetic examples
+by the experiment author with no independent adjudication. No prompts were
+tuned on their responses.
+
+### Logging and reproduction
+
+The runner opens a new log exclusively. For these public synthetic inputs
+it saves case IDs, arm, bounded parsed predictions, failure class, wall seconds,
+prompt and generated token counts and stop reason. Raw replies, code, prompts,
+traces and arbitrary error strings stay out of the new logs. For private
+projects use opaque per-run IDs, store the mapping separately on the developer's
+machine, restrict access and expire the logs. Keep only aggregate counts for
+sharing. Counts and timing can reveal input size. Ollama server logging is
+controlled separately.
+
+Run `.venv/bin/python -B -m evaluations.score_format` offline. For a new
+live experiment use a clean copy without the two new output logs and run
+`.venv/bin/python -B -m evaluations.format_probe --live` and
+`.venv/bin/python -B -m evaluations.format_probe --live --location`. The older logs and
+[original cases](../evaluations/change_cases.json) remain frozen.
+
+### Live local observations
+
+The installed daemon reported 0.40.26 via /api/version. Its Python client
+lacked the version helper so the first log header records null. The runner
+now queries the loopback version endpoint directly for future runs. The
+[paired run](../evaluations/format_run.jsonl) records the model digest.
+The same local tag served the [coupled run](../evaluations/format_location.jsonl).
+The old benchmark recorded the tag only. A historical binary match cannot
+be established. The replay agreed with every saved state and parsed alert.
+
+The local daemon accepted format objects for all three schemas. The original
+replay had 10 zero-line alerts and seven alerts past end of file. All ten
+zero-line alerts were safe controls. The remaining invalids covered three
+controls and four bugs. The seven usable but incorrect bug alerts comprised
+five right kinds on wrong lines, one wrong kind on the right line and one
+wrong on both measures. The safe controls received zero explicit safe
+answers. No retrospective relabeling or location repair is applied.
+
+The latency columns measure client wall time including local queuing. The
+coupled job overlapped part of the paired job on the same service. They
+competed for inference time, so timing differences cannot isolate schema
+cost or establish a speedup over the earlier 3.20 s median. Token counts
+sum Ollama prompt_eval_count and eval_count separately. Different calls
+may reuse cached prompt work.
+
+| Set and variant | Exact / bugs | False alarms / controls | Valid / all | Unknown | Median s | Input / output tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Frozen original | 5/16 | 3/16 | 15/32 | 0/32 | 6.11 | 7889 / 564 |
+| Frozen simple | 5/16 | 3/16 | 15/32 | 0/32 | 6.03 | 7889 / 564 |
+| Frozen coupled | 9/16 | 16/16 | 32/32 | 0/32 | 7.33 | 7889 / 564 |
+| First four original at 192 | 1/2 | 0/2 | 2/4 | 0/4 | 3.02 | 1004 / 70 |
+| Fresh original | 2/4 | 0/4 | 2/8 | 0/8 | 3.56 | 1909 / 140 |
+| Fresh simple | 2/4 | 0/4 | 2/8 | 0/8 | 3.94 | 1909 / 140 |
+| Fresh coupled | 4/4 | 4/4 | 8/8 | 0/8 | 5.98 | 1909 / 140 |
+
+All 124 compact calls ended with stop, using at most 19 generated tokens.
+Observed malformed JSON, missing fields, duplicate keys, other type or schema
+failures, service failures and length stops each totaled zero. Doubling the
+limit on four edits preserved every parsed decision and output count.
+The split pilot's length stop warrants checking budgets separately for long
+answers. The compact task shows little reason to raise its cap.
+
+Simple matched original on every edit including rejection category and output
+count. On fresh examples four alerts used line zero and two exceeded the file.
+The zero false alarms on fresh controls accompanied four unusable controls.
+Coupling converted the unusable outputs into alerts. It added four exact
+detections and thirteen false alarms on frozen edits, then two detections
+and four false alarms on fresh edits. Every coupled response proposed a bug.
+Making locations legal can force an unsupported accusation. Keep the current
+reviewer. A future check should ask whether Qwen can first distinguish safe
+changes and missing information on independently labeled controls. This pilot
+contains no explicitly unanswerable changes in the two paired sets.
+
+## M3 model size pilot
+
+A developer changes the discount calculation from subtraction to addition.
+7B found the calculation error on line 3. 3B cited a line beyond the file.
+For the equivalent rewrite using addition of a negative discount, both
+answers were invalid. Zero valid false alarms can mask unusable responses.
+
+The [pilot](../evaluations/size_pilot.py) selects discount, access, labels
+and checkout from the historical shuffle, each with its original safe control.
+The [log](../evaluations/size_pilot.jsonl) contains full digests, options,
+paired request hashes and timings. Score offline with
+`.venv/bin/python -B -m evaluations.size_pilot`. Live mode requires --live,
+an idle local Ollama instance, both installed models and a fresh output path.
+
+The [fresh labels](../evaluations/size_holdout.json) were frozen before either
+model reviewed a patch. Each entry is an ID, original text, replacement row,
+replacement text, expected kind and reason. The line for safe or unknown is
+zero. Six regressions, four controls and two missing-context edits await
+separate approval. One author supplied these labels without a second human
+reader. Both file hashes are in the first record. The sampler used seed 42,
+temperature 0.1, context 8192 and output cap 96 with the historical schema.
+
+| Live metric | 3B | 7B |
+| --- | ---: | ---: |
+| Exact category and line | 1/4 | 2/4 |
+| Safe alerts / explicit safe | 0/4 / 0/4 | 0/4 / 0/4 |
+| Valid / invalid | 2/8 / 6/8 | 3/8 / 5/8 |
+| Unknown / service failures | 0 / 0 | 0 / 0 |
+| Warm wall median / nearest-rank P95 seconds | 1.34 / 1.43 | 3.22 / 3.52 |
+| Median prompt plus decode seconds | 1.33 | 3.21 |
+| Preload wall seconds | 1.06 | 5.47 |
+| Ollama allocated GiB | 2.23 | 4.64 |
+| Peak sampled process RSS GiB | 2.29 | 4.66 |
+| Swap used before → after in macOS M units | 6559 → 6559 | 6559 → 8777 |
+
+On macOS 27.2.1, M3 Air 16 GiB, battery full and discharging, Ollama
+0.40.26 ran 3.1B then 7.6B, both Q4_K_M. The service loaded each model
+separately with an empty prompt, then reviewed an unrelated identity edit
+before scoring. A setup error in the measurement wrapper stopped the first
+attempt after loading 3B and before chat. That preload took 3.13 s and may
+have warmed the filesystem cache. The separate load field was unavailable
+on empty preloads. Use wall time as an unloaded-service measurement.
+The runner sampled Ollama processes every half second. RSS measures resident
+pages and can double-count shared pages. Metal allocation shares unified
+memory. Never add those columns. Swap includes unrelated applications.
+Memory free percentages were 43 at start, 41 after 3B and 35 after 7B.
+
+The only extra exact hit was discount. Both recognized the shared-default
+category but misplaced it. All eight controls across models were invalid.
+P95 is the maximum with eight observations. The proposed full design reverses
+the order on a second pass and scores paired examples separately by corpus.
+Pilot edits remain part of the historical comparison. Freeze the protocol
+before opening fresh reviews. Keep the existing default.
+
+## Qwen size pilot failure diagnosis
+
+A developer changes a fixed discount into a surcharge. The historical 3B
+review cited a line outside the file. The 7B review matched wrong-result at
+line 3. When a developer changes a shared default, both models identified
+the category but cited an existing line other than line 1. Python rejects
+the first impossible location. It accepts the other two locations as
+reportable alerts and the exact scorer counts both as misses.
+
+### Historical rejection evidence
+
+The [size log](../evaluations/size_pilot.jsonl) retained the first rejection
+reason, parsed valid alerts, generated counts and stop reasons. Raw replies
+were discarded. The [diagnostic parser](../evaluations/format_probe.py)
+checks required keys, types, supported kinds and nonnegative lines before
+checking locations. The following table excludes warmups.
+
+| Edit | 3B | 7B |
+| --- | --- | --- |
+| discount-bug | Outside file | Exact |
+| access-bug | Exact | Exact |
+| labels-bug | Shared default at 3, expected 1 | Shared default at 2, expected 1 |
+| checkout-bug | Alert at zero | Outside file |
+| access-safe | Alert at zero | Alert at zero |
+| labels-safe | Alert at zero | Alert at zero |
+| checkout-safe | Alert at zero | Alert at zero |
+| discount-safe | Alert at zero | Outside file |
+
+Eight zero-line alerts violate the relationship between verdict and line.
+Three positive locations exceeded the new file length. These eleven responses
+each passed the original two-field schema. No historical rejection was assigned
+to malformed JSON, missing keys, wrong types, unsupported categories, safe or
+unknown with a positive line, or other causes. All 16 scored calls emitted
+17 or 18 tokens and reported stop. There is no recorded length termination.
+A zero-line alert could reflect a safe judgment paired with the wrong category
+or a defect judgment paired with an impossible location. The saved log cannot
+recover the discarded category or precise outside line, surrounding text,
+whitespace or private reasoning.
+
+### Matched local experiment
+
+The [historical classifier](../evaluations/benchmark_changes.py) already passes
+a JSON schema through the [adapter](../app/llm/ollama_client.py). Local Ollama
+0.40.26 accepts this object in the chat format argument. Its enumeration
+limits the category and its integer minimum permits zero. Nothing in this
+schema links the two fields or specifies a file-dependent maximum.
+
+The [experiment](../evaluations/size_diagnosis.py) verifies the original
+request hash per case before varying generation settings. It uses the four
+matched pairs above with the same unified patch, messages, temperature 0.1,
+seed 42 and 8192 context. A uses the existing schema and 96 output tokens.
+B doubles only the cap to 192. C repeats A independently because the requested
+structured configuration already exists. D removes only the format argument
+at 96, retaining the JSON instructions. Compare A to B for budget and D to C
+for schema. A and C repeat the same eight cases. Keep their denominators separate.
+
+Both installed Q4_K_M digests matched the pilot. The run used loopback Ollama
+on the M3 Air, one model loaded at a time, 7B then 3B. Each model received one
+excluded warmup and rotated arm order per case. An initial client wrapper
+mistake dropped the model argument before the first scored call and failed
+client validation. The paired run restarted from zero with the original request
+hash check. Elapsed times cover warm chat and local interpretation overhead.
+The schema trials can reuse prompt caches. Counts come from Ollama eval_count.
+Responses are classified in memory. The log omits raw model text. The scorer
+uses the original strict parser verdicts and exact category and line labels.
+It applies no Markdown extraction, line correction or unsupported-kind mapping.
+
+### Live historical-only results
+
+| Model / arm | Valid | Invalid | Exact / defects | Explicit safe / controls | False alarms / controls | Unknown | Median seconds | Generated tokens total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3B A | 2/8 | 6/8 | 1/4 | 0/4 | 0/4 | 0/8 | 1.47 | 139 |
+| 3B B | 2/8 | 6/8 | 1/4 | 0/4 | 0/4 | 0/8 | 1.46 | 139 |
+| 3B C | 2/8 | 6/8 | 1/4 | 0/4 | 0/4 | 0/8 | 1.42 | 139 |
+| 3B D | 2/8 | 6/8 | 1/4 | 0/4 | 0/4 | 0/8 | 1.44 | 139 |
+| 7B A | 3/8 | 5/8 | 2/4 | 0/4 | 0/4 | 0/8 | 3.37 | 141 |
+| 7B B | 3/8 | 5/8 | 2/4 | 0/4 | 0/4 | 0/8 | 3.10 | 141 |
+| 7B C | 3/8 | 5/8 | 2/4 | 0/4 | 0/4 | 0/8 | 3.17 | 141 |
+| 7B D | 0/8 | 8/8 | 0/4 | 0/4 | 0/4 | 0/8 | 3.97 | 173 |
+
+All 64 scored calls stopped normally. Length stops and service failures
+were each 0/64. A, B and C matched the pilot per edit on parsed state,
+alerts and rejection reason. All three yielded eight schema-compliant
+objects per model. Their invalids repeat the historical location breakdown.
+Dropping format left all eight 3B classifications unchanged. Every 7B D
+reply failed whole-message JSON decoding. A malformed message might contain
+a JSON fragment, but extracting one would change the protocol. None of the
+four arms recorded missing fields, type errors, unsupported categories or
+other first-failure classes. Location checks apply only after parsing.
+
+The schema raised 7B parseability from 0/8 to 8/8 and usable predictions
+from 0/8 to 3/8. Doubling the cap yielded no change to accepted judgments
+or rejection categories. All safe controls were invalid for both models
+in every arm. Small timing differences within repeated arms have little
+interpretive value, especially with caching. The eight edits share four
+starting files and lack a true missing-context case. The repeated seed
+limits conclusions about sampling variability.
+
+For a future held-out comparison retain A as the reference with strict
+location scoring, an explicit invalid bucket and separate safe counts.
+First evaluate safe recognition on other development controls. Avoid
+increasing the cap or forcing an alert onto the nearest legal line. No
+fresh labels or edits entered this study. Production settings stay fixed.
+
+Recalculate from [saved diagnostics](../evaluations/size_diagnosis.jsonl)
+with `.venv/bin/python -B -m evaluations.score_size_diagnosis`. A fresh
+live run in a separate copy with no diagnosis output requires
+`.venv/bin/python -B -m evaluations.size_diagnosis --live` and the original
+pilot model digests. The runner creates its new output exclusively.
+
+## Verdict first on fresh development edits
+
+A developer changes boarding eligibility from age at least 14 to strictly
+over 14. The client renders a unified patch showing the requirement and the
+changed comparison on line 3. An alert for wrong-result on line 3 is usable
+but misses the frozen boundary category. Both explicit reviewers also claimed
+age 14 was still admitted. Correct localization alone cannot explain the bug.
+
+The [nine edits and rationales](../evaluations/verdict_dev.json) were frozen
+before inference using the digest in the [experiment](../evaluations/verdict_dev.py).
+There are three safe controls, three bugs and three external helper substitutions.
+Helpers are installed but their contracts are absent. Courier deadlines,
+alpha preservation and UTC compliance cannot be established from names.
+The experiment author supplied labels and manually assessed explanations
+without a second reader. No tests or candidate source ran. Only these synthetic
+patches were sent to loopback Ollama. The size holdout remained outside the run.
+
+Local Ollama 0.40.26 served the pilot digests in sequence, 3B then 7B.
+One excluded warmup per model preceded the paired reviews. Seed 42 shuffles
+case order and each model alternates which contract goes first, with reversed
+starting arms. Both get temperature 0.1, seed 42, context 8192, the same
+diff, category definitions and 96-token cap. The compact arm retains the
+exact original benchmark instructions and schema. The explicit arm replaces
+the output instructions and uses a two-branch oneOf object schema. One branch
+requires SAFE or UNKNOWN with two nulls. The regression branch requires a
+supported category and positive integer. Both require a short explanation.
+This is one generation per patch with verdict requested first. It cannot
+isolate the effects of wording, rationale generation and schema separately.
+
+The [offline scorer](../evaluations/score_verdict.py) separates JSON decoding,
+field acceptance, recognizable verdict, consistent location, and agreement
+with the independent target. An invalid compact alert still has an observable
+kind. It receives zero credit for detection. Both arms must cite an added or
+replaced row of the actual new text for the common usable score. Compact
+also retains its historical in-range score. No fallback or correction is
+applied. Exact detection requires both type and line. Correct safe and
+unknown require a usable answer. All denominators include failures.
+
+The explanation audit credits a specific supported claim that distinguishes
+old from new, or names the decisive missing fact for uncertainty. A restatement,
+guess about a hidden function, or false behavioral claim fails. Compact has
+no explanation field, so support is unassessable. No second model supplied
+explanations. [Live replies](../evaluations/verdict_live.jsonl) include raw
+synthetic answers. Keep private project data outside this experiment.
+
+### Paired development observations
+
+| Model / contract | JSON | Field schema | Recognized verdict | Original or arm valid | Usable | Correct SAFE | Exact regression | Correct UNKNOWN | Bad location | Median seconds | Prompt / generated tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3B compact | 9/9 | 9/9 | 9/9 | 2/9 | 2/9 | 1/3 | 0/3 | 0/3 | 7/9 | 1.25 | 2247 / 154 |
+| 3B explicit | 9/9 | 9/9 | 9/9 | 7/9 | 7/9 | 1/3 | 1/3 | 0/3 | 2/9 | 4.23 | 2733 / 606 |
+| 7B compact | 9/9 | 9/9 | 9/9 | 6/9 | 5/9 | 0/3 | 1/3 | 0/3 | 4/9 | 3.43 | 2247 / 158 |
+| 7B explicit | 9/9 | 9/9 | 9/9 | 8/9 | 8/9 | 0/3 | 2/3 | 0/3 | 1/9 | 9.30 | 2733 / 520 |
+
+All 36 completed with normal stop. An alert for the correct misspelled
+identifier category on line 4 in the 7B compact arm passed its historical
+file-range check but the typo was on line 3. All seven 3B compact rejections
+were alerts on line zero. Explicit 3B cited unchanged docstrings twice.
+Explicit 7B cited a nonexistent fourth line on the harmless rename.
+
+| Model / contract | Valid alerts on safe edits | Valid alerts on missing context | Correct usable verdict alone / 9 | Fully correct including required category and line / 9 |
+| --- | ---: | ---: | ---: | ---: |
+| 3B compact | 0/3 | 0/3 | 2 | 1 |
+| 3B explicit | 2/3 | 0/3 | 3 | 2 |
+| 7B compact | 1/3 | 2/3 | 3 | 1 |
+| 7B explicit | 2/3 | 3/3 | 3 | 2 |
+
+Before location filtering the respective recognizable alert counts on safe
+edits were 2, 2, 3 and 3. On missing information they were 3, 2, 3 and 3.
+The other explicit 3B verdict on missing context was an unsupported SAFE.
+Neither model selected UNKNOWN. The only correct SAFE was 3B on extracting
+a local product in each contract. The unchanged comparison and rename drew
+no correct safe verdicts.
+
+### Evidence review and decision
+
+The [case audit](../evaluations/verdict_scored.jsonl) joins every raw reply
+to the frozen label, extracted fields, support judgment and a review note.
+[Recorded annotations](../evaluations/verdict_notes.json) credit 1/9 explicit
+3B reasons and 2/9 explicit 7B reasons. The exact 3B fuel hit mistakenly
+described how the original expression worked. The 7B reviewer explained the
+per-order fee and the undefined name correctly. No explicit explanation with
+a bad location earned credit. The 7B compact typo prediction illustrates a
+correct category with an invalid location. Its reasoning remains unavailable.
+Both explicit models misread the equivalent points comparison even though
+they cited the changed statement. Missing helpers drew unsupported confidence
+in all six explicit responses. There were zero justified abstentions.
+
+Use `.venv/bin/python -B -m evaluations.score_verdict` to check the saved
+pairs offline. New runs require a separate output location or a clean copy
+without live and scored logs, then `.venv/bin/python -B -m evaluations.verdict_dev --live`.
+Freeze the new answers before a separate explanation review.
+
+3B gained five usable records and 7B gained three on the common location
+check. Each gained a single exact detection. The explicit replies took
+roughly three times as long. Selection of useful alerts still needs human
+review. Keep the experiment off the normal review path. Defer a larger
+comparison until both missing-context decisions and safe controls work on
+additional development examples. A small verdict-only control could isolate
+the added explanation cost. These nine edits cover only three bug kinds,
+one seed and a single machine. The evaluation provides no basis for switching
+the default model or generalizing to arbitrary repositories.
+
+## Phase 4 integer comparison pilot
+
+A developer tightens a boarding check from `age >= 14` to `age > 14`.
+A reviewer selects the two expressions and supplies the exact integer assumption
+to the [offline analyzer](../app/comparison.py). For example, in a trusted
+RepoGuard interpreter the call is `compare("age >= 14", "age > 14", integer_names={"age"})`.
+The result records both operators, literal 14, line 1 of each snippet and
+the input age 14 with True before and False after. The reviewer needs an
+independent boarding rule to decide which result is intended. Swapping
+`points >= 75` to `75 <= points` preserves the result for every exact integer.
+Custom objects can implement comparisons differently.
+
+### Scope and evidence
+
+Python parses both inputs as text with ast. The analyzer accepts a single bare
+comparison with caller-supplied integer names, or a single undecorated function
+with plain int parameters and one return comparison. Annotations are assumptions.
+They cannot guarantee runtime types. Assume unshadowed built-in int, stable
+values, identical bindings between versions, ordinary integer ordering and no
+custom dispatch. Only integer constants with optional unary sign and approved
+names reach the six operator functions. The analyzer never imports a subject
+or invokes the reviewed function. It rejects chained comparisons, calls,
+attributes, subscripts, assignments, floats, booleans, unknown types, different
+variable sets and snippets above 16 KiB as Inconclusive.
+
+For one variable, the truth value is constant between ordered literal endpoints.
+Checking both endpoints and their immediate integer neighbors covers each
+nonempty region. For example, both x < 12 and x > 12 reject 12 but disagree
+at 11. For two distinct names the pairs over 0 and 1 cover less than, equal
+and greater than. For constants only there is one empty assignment.
+Different includes one witness, an input with opposite outcomes. Equivalent
+covers just the two predicates under the stated assumptions. Lines refer
+to the supplied text on each side. The analyzer has its own integer-comparison
+origin and runs separately from production review, Ruff and validation.
+
+### Offline observations
+
+Run `.venv/bin/python -B -m evaluations.evaluate_comparisons` against the
+[fresh labeled pairs](../evaluations/comparison_cases.json). The labels and
+expected witnesses were specified before the first run. Seven of seven changes
+matched the differing input and both Boolean results. Eight of eight equivalent
+rewrites matched, including adjacent integer cutoffs. Nine of nine unsupported
+pairs returned Inconclusive. The single-author fixtures establish behavior on
+these inputs. No live model or runtime probe participated. The earlier verdict
+results motivated the categories. Their source snippets and labels stayed out
+of this measurement. This experiment leaves automatic expression matching
+across larger files and independent type evidence open.

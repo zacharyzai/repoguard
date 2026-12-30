@@ -23,7 +23,29 @@ export function readHistory(workspace) {
   if (!Array.isArray(rows) || !rows.every(validReview)) {
     throw new Error("Invalid saved reviews.");
   }
-  return rows;
+  return rows.map((row) => {
+    const value = row.evidence;
+    if (
+      value &&
+      typeof value.compared === "boolean" &&
+      typeof value.error === "string" &&
+      Array.isArray(value.findings) &&
+      value.findings.every(
+        (f) =>
+          f &&
+          typeof f.rule === "string" &&
+          typeof f.message === "string" &&
+          Number.isSafeInteger(f.line) &&
+          f.line > 0 &&
+          Number.isSafeInteger(f.column) &&
+          f.column > 0,
+      )
+    )
+      return row;
+    const legacy = { ...row };
+    delete legacy.evidence;
+    return legacy;
+  });
 }
 
 export function writeHistory(workspace, rows) {

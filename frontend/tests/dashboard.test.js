@@ -126,3 +126,70 @@ test("saved reviews keep the previous dashboard format and 20-item limit", () =>
   history.load("other");
   assert.equal(history.rows.length, 0);
 });
+
+test("offline inference keeps static locations but no source in saved evidence", async (t) => {
+  const { unavailable } = await import("../src/services/evidence.js");
+  const review = useReviewStore();
+  review.$patch({
+    path: "invoice.py",
+    code: "return cost",
+    snapshot: "one",
+    model: "local",
+    workspace: "demo",
+  });
+  const finding = {
+    rule: "F821",
+    message: "Undefined name",
+    line: 1,
+    column: 8,
+  };
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      ruff: {
+        error: null,
+        findings: [finding],
+        sha256: "one",
+        head_sha256: "head",
+      },
+      static_report: "Ruff F821",
+      findings: unavailable,
+      status: "UNVERIFIED",
+    }),
+  );
+  await review.run();
+  assert.equal(review.lastModel, "Unavailable");
+  assert.equal(review.phase, "UNVERIFIED");
+  assert.equal(review.latest.evidence.compared, true);
+  assert.deepEqual(review.latest.evidence.findings[0], finding);
+  assert.equal(Object.hasOwn(review.latest, "code"), false);
+  assert.equal(Object.hasOwn(review.latest, "passages"), false);
+});
+
+test("a rejected source snapshot requires a new preview", async (t) => {
+  const review = useReviewStore();
+  review.$patch({ snapshot: "outdated", path: "invoice.py" });
+  const requests = t.mock.method(globalThis, "fetch", async () =>
+    Response.json(
+      { error: "File or references changed. Refresh the preview and retry." },
+      { status: 400 },
+    ),
+  );
+  await review.run();
+  assert.equal(review.snapshot, "");
+  assert.equal(review.latest, null);
+  await review.run();
+  assert.equal(requests.mock.callCount(), 1);
+});
+
+test("a non-JSON server response leaves an actionable error", async (t) => {
+  const review = useReviewStore();
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response("private response", { status: 503 }),
+  );
+  await review.refresh();
+  assert.equal(review.phase, "Paused");
+  assert.match(review.error, /local server/);
+  assert.doesNotMatch(review.error, /private response/);
+});

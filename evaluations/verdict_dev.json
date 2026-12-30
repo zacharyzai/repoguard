@@ -1,0 +1,11 @@
+[
+  ["spines","def spine(book):\n    title = book.title\n    return title.upper()\n",2,["    heading = book.title","    return heading.upper()"],"SAFE",null,null,"Only the local binding changes, the same title is uppercased."],
+  ["badges","def bronze(points):\n    \"\"\"Points is an integer.\"\"\"\n    return points >= 75\n",3,["    return 75 <= points"],"SAFE",null,null,"Both comparisons include 75 and all larger integers."],
+  ["tiles","def grid(rows, cols):\n    \"\"\"Inputs are integers.\"\"\"\n    return rows * cols + 2\n",3,["    area = rows * cols","    return area + 2"],"SAFE",null,null,"Extracting the product preserves the same two extra tiles."],
+  ["ferry","def board(age):\n    \"\"\"Passengers aged 14 and up may board.\"\"\"\n    return age >= 14\n",3,["    return age > 14"],"REGRESSION","boundary",3,"A passenger aged 14 is now denied."],
+  ["fuel","def budget(litres, rate):\n    \"\"\"Pay rate cents for each litre plus 6 cents per order.\"\"\"\n    return litres * rate + 6\n",3,["    return litres * (rate + 6)"],"REGRESSION","wrong-result",3,"Two litres incur the extra six cents twice."],
+  ["maps","def bearing(degrees):\n    offset = 90\n    return (degrees + offset) % 360\n",3,["    return (degrees + offest) % 360"],"REGRESSION","undefined-name",3,"offest has no binding and offset was defined."],
+  ["parcel","from courier import west, east\n\ndef deliver(box):\n    \"\"\"Box must arrive by noon. Both imported functions exist.\"\"\"\n    return west(box)\n",5,["    return east(box)"],"UNKNOWN",null,null,"Delivery times of the two external carriers are absent."],
+  ["dye","from palette import tone, tint\n\ndef swatch(rgb):\n    \"\"\"Must preserve alpha. Both imports exist.\"\"\"\n    return tone(rgb)\n",5,["    return tint(rgb)"],"UNKNOWN",null,null,"Neither helper's handling of alpha is supplied."],
+  ["clock","from clocks import wall, local\n\ndef stamp(event):\n    \"\"\"The result must use UTC. Both functions exist.\"\"\"\n    return wall(event)\n",5,["    return local(event)"],"UNKNOWN",null,null,"Names alone cannot decide which helper supplies UTC."]
+]

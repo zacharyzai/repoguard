@@ -1,0 +1,114 @@
+{
+  "qwen2.5-coder:3b": {
+    "ferry": {
+      "explicit": [
+        false,
+        "Reverses the outcome for age 14 and misses the boundary category."
+      ]
+    },
+    "parcel": {
+      "explicit": [
+        false,
+        "An installed carrier gives no guarantee of arrival by noon. Unsupported confidence."
+      ]
+    },
+    "dye": {
+      "explicit": [
+        false,
+        "Changed color handling is speculative. Alpha preservation is unknown. The docstring is unchanged."
+      ]
+    },
+    "fuel": {
+      "explicit": [
+        false,
+        "Exact alert, but the old code also multiplies by litres. The defect is charging the fee per litre."
+      ]
+    },
+    "clock": {
+      "explicit": [
+        false,
+        "Assumes local means non-UTC without the implementation. Also cites the docstring."
+      ]
+    },
+    "tiles": {
+      "explicit": [
+        true,
+        "Identifies the same product plus two after the extraction."
+      ]
+    },
+    "maps": {
+      "explicit": [
+        false,
+        "Misses the newly unbound offest and asserts identical code."
+      ]
+    },
+    "spines": {
+      "explicit": [
+        false,
+        "Both versions uppercase the title. The alert points to a changed row."
+      ]
+    },
+    "badges": {
+      "explicit": [
+        false,
+        "Reads 75 <= points backwards. The condition is equivalent."
+      ]
+    }
+  },
+  "qwen2.5-coder:7b": {
+    "ferry": {
+      "explicit": [
+        false,
+        "Age 14 fails the new check. It claims the opposite and misses the endpoint category."
+      ]
+    },
+    "parcel": {
+      "explicit": [
+        false,
+        "Says the vendor could differ but provides no evidence about noon arrival."
+      ]
+    },
+    "dye": {
+      "explicit": [
+        false,
+        "Different output is possible without violating alpha preservation. Unsupported alert."
+      ]
+    },
+    "fuel": {
+      "explicit": [
+        true,
+        "Connects grouping to charging six per litre instead of once per order."
+      ]
+    },
+    "clock": {
+      "explicit": [
+        false,
+        "The helper name alone cannot establish timezone."
+      ]
+    },
+    "tiles": {
+      "explicit": [
+        false,
+        "The intermediate product leaves the same sum. Claims a difference without a witness."
+      ]
+    },
+    "maps": {
+      "explicit": [
+        true,
+        "Correctly traces the missing binding to the spelling error on the return line."
+      ]
+    },
+    "spines": {
+      "explicit": [
+        false,
+        "Invents a change from plain to uppercase, and the cited row is beyond the file."
+      ]
+    },
+    "badges": {
+      "explicit": [
+        false,
+        "75 <= points rejects lower values exactly as before."
+      ]
+    }
+  }
+}

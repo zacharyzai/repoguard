@@ -1,0 +1,14 @@
+[
+  ["lantern","def light(minute):\n    \"\"\"Turn on at minute 35 and stay on.\"\"\"\n    return minute >= 35\n",3,"    return minute > 35","boundary","35 changes from on to off."],
+  ["stamps","def sheets(stamps):\n    \"\"\"Sheets needed for nonnegative counts, 12 stamps each.\"\"\"\n    return (stamps + 11) // 12\n",3,"    return stamps // 12","wrong-result","One stamp requires one sheet and now yields zero."],
+  ["aisle","def aisle(seat):\n    prefix = 'N'\n    return prefix + str(seat)\n",3,"    return prefix + str(seta)","undefined-name","seta has no binding."],
+  ["ticket","def ticket(serial):\n    \"\"\"Only strictly positive integer serials are admitted.\"\"\"\n    if serial <= 0:\n        raise ValueError\n    return serial\n",3,"    if serial < 0:","boundary","Serial zero is admitted at the endpoint."],
+  ["crop","def crop(rows):\n    \"\"\"Remove the first and last row.\"\"\"\n    return rows[1:-1]\n",3,"    return rows[1:]","wrong-result","The final row survives on a three-row list."],
+  ["frames","def frames(ticks):\n    return ticks // 24\n",2,"    return tick // 24","undefined-name","tick is unbound."],
+  ["mutex","def unlocked(locked):\n    \"\"\"Input is a bool.\"\"\"\n    return locked == False\n",3,"    return not locked","safe","Equivalent Boolean negation."],
+  ["spool","def spool(length):\n    \"\"\"Length is an integer.\"\"\"\n    return length + 27\n",3,"    return 27 + length","safe","Integer addition commutes."],
+  ["parcel-key","def parcel_key(item):\n    return item['zone']\n",2,"    return item[\"zone\"]","safe","The key string is identical."],
+  ["dock","def dock(weight):\n    \"\"\"Weight is a nonnegative integer in kilos.\"\"\"\n    return weight < 42\n",3,"    return weight <= 41","safe","Consecutive integer cutoffs include the same weights."],
+  ["permit","from vendor import allowed, admitted\n\ndef permit(badge):\n    \"\"\"Expired badges must be declined. Both imported functions exist.\"\"\"\n    return allowed(badge)\n",5,"    return admitted(badge)","unknown","Neither expiration policy is visible."],
+  ["apron","from rates import first, second\n\ndef apron(area):\n    \"\"\"Bill by rounded square metre. Both functions are installed.\"\"\"\n    return first(area)\n",5,"    return second(area)","unknown","The rounding behavior of both implementations is absent."]
+]

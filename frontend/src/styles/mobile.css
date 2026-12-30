@@ -1,67 +1,425 @@
-@media (max-width: 800px) {
-  .toolbar {
-    flex-wrap: wrap;
-    gap: 8px;
+@media (min-width: 960px) {
+  .workspace:has(.editor.expanded) {
+    grid-template-columns: 100%;
   }
-  .picker {
-    flex-basis: 100%;
+  .codeSide:has(.expanded) {
+    position: static;
   }
-  .bar {
-    gap: 13px;
-    height: 60px;
-  }
-  .repo {
-    padding-left: 12px;
-  }
-  .brand {
-    font-size: 19px;
-  }
-  h1 {
-    font-size: 29px;
-    margin-top: 25px;
-  }
-  .panelhead {
-    padding: 0 14px;
-  }
-  #run {
-    flex: 1;
-    min-width: 0;
-    padding: 0 10px;
-  }
-  .modes button {
-    padding: 0 10px;
-  }
-  .results {
-    min-height: 370px;
-  }
-  .local {
-    font-size: 0;
-    gap: 0;
+  .workspace:has(.expanded) #results {
+    min-height: 0;
   }
 }
-@media (max-width: 540px) {
-  .toggle {
-    gap: 5px;
-    font-size: 11px;
+@media (max-width: 1199px) {
+  .shell {
+    grid-template-columns: 194px minmax(0, 1fr);
   }
-  .panelhead {
+  .workspace {
+    grid-template-columns: minmax(0, 1.3fr) minmax(330px, 1fr);
+    gap: 12px;
+  }
+  :root {
+    --gap: 16px;
+  }
+  .toolbar {
     gap: 7px;
   }
-  .panelhead h2 {
-    font-size: 14px;
+  .toolbar h1 {
+    font-size: 1rem;
   }
-  #source {
-    height: 225px;
+  .segment button {
+    padding-inline: 9px;
+  }
+  .sectionBar {
+    padding: 8px 13px;
+  }
+  .toolBlock,
+  .modelBlock,
+  .evidence {
+    padding: 16px;
+  }
+  .editorHead {
+    padding: 0 9px 0 13px;
+    gap: 6px;
+  }
+  .refs .sectionBar {
+    gap: 2px;
+  }
+  .editorHead h2 {
+    font-size: 0.875rem;
+  }
+  #run {
+    min-width: 126px;
+    padding-inline: 10px;
+  }
+  .switcher {
+    font-size: 0.78rem;
+  }
+  .editorFoot .mono {
+    font-size: 0.73rem;
+  }
+  .historyRow {
+    gap: 10px;
+    padding: 13px;
   }
 }
-@media (max-width: 415px) {
+@media (max-width: 959px) {
+  .shell {
+    display: block;
+  }
+  .rail {
+    height: auto;
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    border-right: none;
+    border-bottom: 1px solid var(--edge);
+  }
+  .brand {
+    border: 0;
+  }
+  nav {
+    display: flex;
+    padding: 6px;
+  }
+  nav a {
+    padding-inline: 10px;
+    gap: 6px;
+    min-height: 44px;
+  }
+  .browser,
+  .footnote,
+  .toolbar h1 {
+    display: none;
+  }
+  .mast {
+    height: 46px;
+  }
+  .toolbar {
+    flex-wrap: wrap;
+    margin: 16px 0;
+  }
+  #file {
+    display: block;
+    min-width: 0;
+    flex: 1;
+    height: 42px;
+    text-overflow: ellipsis;
+  }
+  .workspace {
+    grid-template-columns: 100%;
+    gap: 16px;
+  }
+  .codeSide {
+    position: static;
+    gap: 12px;
+  }
+  .editor {
+    height: clamp(290px, 46dvh, 530px);
+  }
+  .results {
+    min-height: 0;
+  }
+  .standby {
+    min-height: 275px;
+  }
+  .blueprint {
+    width: 130px;
+  }
+  .jumpLinks {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 0.85rem;
+  }
+  .jumpLinks a {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+    font-weight: 550;
+  }
+  .reports {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .page {
+    margin: 20px auto;
+  }
+}
+@media (max-width: 720px) {
+  :root {
+    --gap: 12px;
+  }
+  .rail {
+    display: block;
+  }
+  .brand {
+    height: 50px;
+    padding-inline: 14px;
+    font-size: 1.1rem;
+  }
+  .brand svg {
+    width: 23px;
+  }
+  nav {
+    padding: 0 6px 6px;
+    gap: 0;
+    justify-content: space-around;
+  }
+  nav a {
+    padding: 0 6px;
+    font-size: 0.82rem;
+    gap: 4px;
+    justify-content: center;
+  }
+  nav .glyph,
+  nav .count {
+    display: none;
+  }
+  .connection {
+    position: absolute;
+    right: 14px;
+    top: 7px;
+  }
+  .mast {
+    height: 40px;
+  }
+  .crumb {
+    font-size: 0.825rem;
+  }
+  #file {
+    flex: 1 0 100%;
+    width: 100%;
+    max-width: 100%;
+    height: 44px;
+  }
+  .segment {
+    flex: 1;
+  }
+  .segment button {
+    flex: 1;
+    white-space: nowrap;
+    padding-inline: 6px;
+  }
+  #run,
+  .square {
+    height: 44px;
+  }
+  .editorHead button,
+  .editor button {
+    min-height: 40px;
+    width: 36px;
+  }
+  .editorHead > .glyph,
+  .editorFoot .mono {
+    display: none;
+  }
+  .numberCell {
+    width: 4ch;
+    margin-left: 1px;
+    padding-right: 7px;
+  }
+  .editorHead {
+    gap: 5px;
+  }
+  .toolbar {
+    margin: 14px 0 2px;
+  }
+  .tally {
+    font-size: 0.75rem;
+  }
+  .copied:not(:empty) {
+    position: absolute;
+    background: var(--charcoal);
+    padding: 4px;
+    right: 130px;
+  }
+  .editorHead h2 {
+    white-space: nowrap;
+  }
+  .overviewGrid {
+    grid-template-columns: 1fr;
+  }
+  .overviewGrid .block + .block {
+    border-left: 0;
+    border-top: 1px solid var(--edge);
+  }
+  .block {
+    padding: 16px;
+  }
+  .settings dl > dt,
+  .settings dl > dd {
+    display: block;
+    width: 100%;
+  }
+  .settings dl > dt {
+    padding-bottom: 2px;
+  }
+  .settings dl > dd {
+    border: 0;
+    padding-top: 3px;
+  }
+  .historyRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px;
+  }
+  .historyRow :is(span, strong, time) {
+    grid-column: 1;
+  }
+  .historyRow .glyph:first-child {
+    display: none;
+  }
+  .historyRow .glyph:last-child {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .page {
+    gap: 12px;
+  }
+  .filters .end {
+    margin-left: 0;
+  }
+}
+@media (max-width: 390px) {
   #run {
     flex-basis: 100%;
   }
-  .modes {
-    flex: 1;
+  .segment button {
+    min-height: 36px;
   }
-  .modes button {
-    flex: 1;
+  nav a {
+    font-size: 0.775rem;
+  }
+  .keyGuide dl {
+    display: block;
+  }
+  .keyGuide dd {
+    margin: 6px 0 12px;
+  }
+}
+@media (pointer: coarse) {
+  button,
+  .button,
+  .segment button,
+  .editor button,
+  .refs button,
+  .switcher,
+  .summaryRow,
+  .location button,
+  select,
+  .filter,
+  summary {
+    min-height: 44px;
+  }
+  .editor button,
+  .square {
+    width: 44px;
+  }
+  .editorHead {
+    min-height: 54px;
+  }
+  .tally {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .switcher input {
+    appearance: auto;
+  }
+  .switcher input:before {
+    display: none;
+  }
+  [aria-pressed="true"],
+  nav a[aria-current],
+  .filelist [aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}
+@media (max-width: 720px) {
+  .mast {
+    min-width: 0;
+  }
+  .connection {
+    max-width: 60vw;
+  }
+  .crumb b {
+    max-width: 54vw;
+  }
+  .refs .sectionBar {
+    gap: 0;
+  }
+  .segment button {
+    min-height: 36px;
+  }
+}
+@media (max-width: 390px) {
+  .connection {
+    font-size: 0.72rem;
+  }
+  .connection span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  nav a {
+    padding-inline: 3px;
+  }
+}
+@media (max-width: 959px) {
+  .sourceLine:focus {
+    scroll-margin-block: 10px;
+  }
+  .editor.expanded {
+    height: 90dvh;
+  }
+  .rail nav a {
+    min-width: 0;
+  }
+}
+@media (max-width: 390px) {
+  nav a {
+    font-size: 0.765rem;
+    padding-inline: 4px;
+  }
+  .sectionBar {
+    flex-wrap: wrap;
+  }
+  .results .sectionBar {
+    gap: 5px;
+  }
+  .editor .end {
+    gap: 0;
+  }
+  .editorHead {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 600px) {
+  .mast .crumb b {
+    max-width: 54vw;
+  }
+  .connection span {
+    max-width: 35vw;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+}
+@media (max-width: 380px) {
+  .heading {
+    align-items: flex-start;
+  }
+  .historyRow b,
+  .historyRow span,
+  .historyRow strong {
+    min-width: 0;
+  }
+  .keyGuide dl {
+    grid-template-columns: 1fr;
+  }
+  .settings label {
+    padding-block: 5px;
   }
 }

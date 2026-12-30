@@ -1,0 +1,6 @@
+[
+["toll","wrong-result",2,"def toll(axles):\n    return axles * 13\n","    return axles + 13","    return 13 * axles"],
+["shelf","undefined-name",2,"def shelf(slot):\n    return slot + 8\n","    return slots + 8","    return 8 + slot"],
+["hail","guard",3,"def hail(code):\n    \"\"\"Reject empty strings.\"\"\"\n    if not code:\n        raise ValueError\n    return code\n","    if code is None:","    if code == '':"],
+["basins","zero-divisor",2,"def basins(total):\n    return total // 7\n","    return total // 0","    return divmod(total, 7)[0]"]
+]
